@@ -190,10 +190,6 @@ input[type=range]{width:100%;accent-color:var(--acc);height:28px}
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script>
 {
-// Optional: a Google Maps Platform API key with "Places API (New)" enabled, restricted to your site's address.
-// With a key, "View on Google Maps" opens Google's own card for the place when Google has one with a similar
-// name within a few hundred metres; otherwise (or with no key) it opens the exact coordinates. See README.
-const GOOGLE_PLACES_KEY='AIzaSyCJh3a_ArV5szYsuwhmFE2lApCgq9Qmgmo';
 const API='https://api.transitous.org/api/v1/one-to-all';
 const WALK=80; // metres per minute, ~4.8 km/h
 const BANDS=['#b8240a','#e2400f','#ff5a1f','#ff8250','#ffa982','#ffcfb6'];
@@ -561,33 +557,12 @@ function placePois(){
 }
 $('pnote').addEventListener('click',e=>{if(e.target.id==='retry')retryPois()});
 const changesTxt=n=>n===0?'no changes':n===1?'1 change':n+' changes';
-const popup=p=>`<div class="pop"><b>${esc(p.name)}</b><br>${esc(p.type.label)}${p.kind?' · '+esc(p.kind):''}<br>About <b>${fmtMin(p.t)}</b> · ${changesTxt(p.via.ch)}<br><small>Get off at ${esc(p.via.name)}, then walk ~${p.wm} min</small><br><a class="gmap" href="${gmapsUrl(p)}" data-osm="${esc(p.osm)}" data-name="${esc(p.name)}" data-lat="${+p.lat}" data-lon="${+p.lon}"${p.box?` data-box="${[p.box.minlat,p.box.minlon,p.box.maxlat,p.box.maxlon].map(Number).join(',')}"`:''} target="_blank" rel="noopener">View on Google Maps</a><br>${goBtn(p)}</div>`;
+const popup=p=>`<div class="pop"><b>${esc(p.name)}</b><br>${esc(p.type.label)}${p.kind?' · '+esc(p.kind):''}<br>About <b>${fmtMin(p.t)}</b> · ${changesTxt(p.via.ch)}<br><small>Get off at ${esc(p.via.name)}, then walk ~${p.wm} min</small><br><a href="${gmapsUrl(p)}" target="_blank" rel="noopener">View on Google Maps</a><br>${goBtn(p)}</div>`;
 const goBtn=p=>`<button type="button" class="go" data-lat="${+p.lat}" data-lon="${+p.lon}" data-name="${esc(p.name)}">Directions</button>`;
 
 /* click the map: nearest reachable stop */
-/* ---------- "View on Google Maps": Google's card when it knows the place, else the exact coordinates ---------- */
-const gmapsUrl=(p,id)=>`https://www.google.com/maps/search/?api=1&query=${(+p.lat).toFixed(6)}%2C${(+p.lon).toFixed(6)}${id?'&query_place_id='+encodeURIComponent(id):''}`;
-const gIds=new Map(); // osm id -> Google place id, or '' when Google has no match
-async function googleId(a){
-  const key=a.dataset.osm;if(gIds.has(key))return gIds.get(key);
-  const lat=+a.dataset.lat,lon=+a.dataset.lon,dy=0.003,dx=dy/Math.cos(lat*Math.PI/180); // about 330 m around the point…
-  let [s,w,n,e]=[lat-dy,lon-dx,lat+dy,lon+dx];
-  if(a.dataset.box){const b=a.dataset.box.split(',').map(Number); // …or around the place's outline, for parks, beaches and the like
-    s=Math.min(s,b[0]-dy/3);w=Math.min(w,b[1]-dx/3);n=Math.max(n,b[2]+dy/3);e=Math.max(e,b[3]+dx/3);
-    if(n-s>0.1||e-w>0.15){s=lat-dy*5;n=lat+dy*5;w=lon-dx*5;e=lon+dx*5}} // very large outline: stay near the centre
-  const r=await fetch('https://places.googleapis.com/v1/places:searchText',{method:'POST',
-    headers:{'Content-Type':'application/json','X-Goog-Api-Key':GOOGLE_PLACES_KEY,'X-Goog-FieldMask':'places.id'}, // ID-only: Google's cheapest Text Search tier
-    body:JSON.stringify({textQuery:a.dataset.name,pageSize:1,locationRestriction:{rectangle:{low:{latitude:s,longitude:w},high:{latitude:n,longitude:e}}}})});
-  if(!r.ok)throw new Error('Google answered '+r.status);
-  const id=(await r.json()).places?.[0]?.id||'';gIds.set(key,id);return id;
-}
-map.on('popupopen',async ev=>{
-  const a=ev.popup.getElement()?.querySelector('a.gmap');if(!a||!GOOGLE_PLACES_KEY)return;
-  try{const id=await googleId(a);
-    if(id){a.href=gmapsUrl({lat:a.dataset.lat,lon:a.dataset.lon},id);a.title='Opens Google’s page for this place'}
-    else a.title='Google has no place with this name here, so this opens the exact location';
-  }catch{a.title='Could not check Google, so this opens the exact location'} // link already points at the coordinates
-});
+/* "View on Google Maps": opens the place's exact coordinates */
+const gmapsUrl=p=>`https://www.google.com/maps/search/?api=1&query=${(+p.lat).toFixed(6)}%2C${(+p.lon).toFixed(6)}`;
 
 map.on('click',e=>{
   if(!st.origin){ // no starting point yet: this click sets it
