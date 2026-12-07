@@ -75,6 +75,8 @@ input[type=range]{width:100%;accent-color:var(--acc);height:28px}
 .list .m{color:var(--mute);font-size:13px;grid-column:1/-1}
 .retry{border:1px solid var(--line);background:var(--chip);border-radius:8px;height:32px;padding:0 10px;cursor:pointer;font-weight:600;margin-left:4px}
 .foot{color:var(--mute);font-size:12px;padding:10px 20px;border-top:1px solid var(--line)}
+.foot .support{margin-top:4px;font-weight:600}
+.foot .support a{color:var(--acc)}
 /* directions panel */
 .route{border-top:1px solid var(--line);padding:14px 0}
 .rhead{display:flex;align-items:flex-start;gap:10px}
@@ -158,7 +160,8 @@ input[type=range]{width:100%;accent-color:var(--acc);height:28px}
       <ul class="list" id="list"></ul>
     </div>
   </div>
-  <div class="foot">Routing <a href="https://transitous.org" target="_blank" rel="noopener">Transitous</a> · places &amp; map © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> · search <a href="https://photon.komoot.io" target="_blank" rel="noopener">Photon</a> · basemap © Esri</div>
+  <div class="foot">Routing <a href="https://transitous.org" target="_blank" rel="noopener">Transitous</a> (<a href="https://transitous.org/sources/" target="_blank" rel="noopener">timetable sources</a>) · places &amp; map © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors · search <a href="https://photon.komoot.io" target="_blank" rel="noopener">Photon</a> · basemap © Esri
+    <div class="support" id="donate" hidden><a href="https://ko-fi.com/andreitrifu" target="_blank" rel="noopener">Support this site on Ko-fi</a></div></div>
 </aside>
 
 <style>
@@ -198,7 +201,7 @@ input[type=range]{width:100%;accent-color:var(--acc);height:28px}
   <div class="busy" id="busy"></div>
   <div class="mstyle" role="group" aria-label="Map style">
     <div class="seg" id="basesel"><button type="button" data-v="map">Map</button><button type="button" data-v="sat">Satellite</button></div>
-    <div class="seg" id="reachsel" title="How the reachable area is drawn"><button type="button" data-v="auto">Auto</button><button type="button" data-v="glow">Glow</button><button type="button" data-v="outline">Outline</button></div>
+    <div class="seg" id="reachsel" title="How the reachable area is drawn"><button type="button" data-v="glow">Glow</button><button type="button" data-v="outline">Outline</button></div>
   </div>
   <div class="pick" id="pick" hidden>Click the map to set your starting point</div>
   <div class="legend" aria-label="Travel time legend">
@@ -248,7 +251,8 @@ const dark=()=>document.documentElement.dataset.theme==='dark'||(document.docume
 const map=L.map('map',{zoomControl:true,preferCanvas:true,minZoom:2,maxZoom:19}).setView(st.origin?[st.origin.lat,st.origin.lon]:[46,10],st.origin?11:4);
 let tiles=[];
 map.createPane('labels');map.getPane('labels').style.zIndex=450;map.getPane('labels').style.pointerEvents='none';
-let baseMode=store.get('base','map'),reachMode=store.get('reachStyle','auto');
+let baseMode=store.get('base','map'),reachMode=store.get('reachStyle','glow');
+if(reachMode!=='outline')reachMode='glow'; // includes the old "auto" setting
 const sat=()=>baseMode==='sat';
 function setTiles(){
   for(const t of tiles) map.removeLayer(t);
@@ -298,8 +302,7 @@ function draw(){
   const z=map.getZoom(),lat=map.getCenter().lat,dk=dark()||sat();
   const mpp=40075016.686*Math.cos(lat*Math.PI/180)/(256*2**z);
   // Glow: the soft cloud, best zoomed out. Outline: a light tint with a crisp edge, so streets stay readable.
-  // Auto blends from one to the other between zoom 11 and 14.
-  const glowA=dk?0.5:0.42,t=reachMode==='glow'?0:reachMode==='outline'?1:clamp((z-11)/3,0,1);
+  const glowA=dk?0.5:0.42,t=reachMode==='outline'?1:0;
   const fillA=glowA+((sat()?0.26:0.13)-glowA)*t,edgeA=t;
   const pts=[];
   for(let i=r.length-1;i>=0;i--){ // slowest first so faster bands sit on top
@@ -643,19 +646,36 @@ document.addEventListener('click',e=>{if(!e.target.closest('.search'))hideSugg()
 async function search(){
   const q=$('q').value.trim();if(q.length<2){hideSugg();return}
   if(sCtrl)sCtrl.abort();sCtrl=new AbortController();
-  try{const r=await fetch(`https://photon.komoot.io/api/?q=${encodeURIComponent(q)}&limit=6&lang=en`,{signal:sCtrl.signal});const j=await r.json();
-    sugg=j.features.map(f=>{const p=f.properties;return{name:p.name||p.street||q,lat:f.geometry.coordinates[1],lon:f.geometry.coordinates[0],sub:[p.type!=='city'&&p.city,p.state,p.country].filter(Boolean).join(', ')}});
+  // results near the part of the map you're looking at come first, so "Via Roma 5" finds the local one
+  const c=map.getCenter(),bias=map.getZoom()>=6?`&lat=${c.lat.toFixed(4)}&lon=${c.lng.toFixed(4)}&zoom=${Math.min(14,map.getZoom())}&location_bias_scale=0.3`:'';
+  try{const r=await fetch(`https://photon.komoot.io/api/?q=${encodeURIComponent(q)}&limit=8&lang=en${bias}`,{signal:sCtrl.signal});const j=await r.json();
+    const num=(q.match(/(?:^|[\s,])(\d+[a-z]?)(?=[\s,]|$)/i)||[])[1],seen=new Set();
+    const hasNum=num&&j.features.some(f=>(f.properties.housenumber||'').toLowerCase()===num.toLowerCase());
+    sugg=[];
+    for(const f of j.features){const p=f.properties,addr=fmtAddr(p);
+      const name=addr||p.name||p.street||q,place=p.type==='city'||p.type==='county'||p.type==='state'||p.type==='country'?'':p.city||p.district||p.county||'';
+      const sub=[p.housenumber||p.type==='street'?p.postcode:'',place!==name&&place,p.type==='city'&&p.state,p.country].filter(Boolean).join(', ');
+      const k=name+'|'+sub;if(seen.has(k))continue;seen.add(k);
+      const note=num&&!hasNum&&p.type==='street'?`No. ${num} isn't on the map; this starts on the street`:'';
+      sugg.push({name,sub,note,lat:f.geometry.coordinates[1],lon:f.geometry.coordinates[0],zoom:p.housenumber?16:p.type==='street'?15:p.type==='city'?11:13});
+      if(sugg.length===6)break}
     sIdx=-1;renderSugg()}catch{}
 }
+const NUM_FIRST=new Set(['US','GB','IE','CA','AU','NZ','FR','ZA','LU','IL','PH','SG','MY','IN','HK']);
+function fmtAddr(p){ // "Via Gabriele Camozzi 14", "10 Downing Street"
+  if(!p.housenumber||!p.street)return '';
+  const a=NUM_FIRST.has((p.countrycode||'').toUpperCase())?`${p.housenumber} ${p.street}`:`${p.street} ${p.housenumber}`;
+  return p.name&&!p.name.includes(p.housenumber)?`${p.name}, ${a}`:a; // a named building keeps its name
+}
 function renderSugg(){$('sugg').style.display=sugg.length?'block':'none';
-  $('sugg').innerHTML=sugg.map((s,i)=>`<button type="button" role="option" data-i="${i}" class="${i===sIdx?'on':''}">${esc(s.name)}<small>${esc(s.sub)}</small></button>`).join('')}
+  $('sugg').innerHTML=sugg.map((s,i)=>`<button type="button" role="option" data-i="${i}" class="${i===sIdx?'on':''}">${esc(s.name)}<small>${esc(s.sub)}${s.note?`<br><i>${esc(s.note)}</i>`:''}</small></button>`).join('')}
 $('sugg').addEventListener('click',e=>{const b=e.target.closest('button');if(b)choose(sugg[+b.dataset.i])});
 function hideSugg(){$('sugg').style.display='none'}
-function choose(s){hideSugg();$('q').value=s.name;setOrigin(s,true)}
+function choose(s){hideSugg();$('q').value=s.name;setOrigin(s,s.zoom||11)}
 function setOrigin(o,recenter){
   st.origin={lat:+o.lat,lon:+o.lon,name:o.name};store.set('origin',st.origin);
   pin.setLatLng([o.lat,o.lon]);if(!map.hasLayer(pin))pin.addTo(map);
-  if(recenter)map.setView([o.lat,o.lon],11);
+  if(recenter)map.setView([o.lat,o.lon],typeof recenter==='number'?recenter:11);
   placing(false);closeRoute();st.fetched=null;loadStops();
 }
 function placing(on){$('map').classList.toggle('placing',on);$('pick').hidden=!on}
@@ -686,12 +706,15 @@ $('loc').onclick=()=>{
       :"Your location isn't available right now. Check that location services are on, or search for a place instead.");
   },{enableHighAccuracy:true,timeout:15000,maximumAge:60000});
 };
+// Your own donation page (Ko-fi, Buy Me a Coffee, GitHub Sponsors…). Leave empty to hide the "Support this site" link.
+const DONATE_URL='https://ko-fi.com/andreitrifu';
+if(DONATE_URL){$('donate').querySelector('a').href=DONATE_URL;$('donate').hidden=false}
 let nameCtrl;
 async function nameSpot(lat,lon){ // put a readable name for a clicked or dragged spot in the search box
   if(nameCtrl)nameCtrl.abort();nameCtrl=new AbortController();
   try{const r=await fetch(`https://photon.komoot.io/reverse?lat=${lat}&lon=${lon}&lang=en`,{signal:nameCtrl.signal});
     const p=(await r.json()).features?.[0]?.properties;if(!p||!st.origin)return;
-    const name=[p.name||[p.street,p.housenumber].filter(Boolean).join(' '),p.city||p.county,p.country].filter(Boolean).filter((v,i,a)=>a.indexOf(v)===i).slice(0,2).join(', ');
+    const name=[fmtAddr(p)||p.name||p.street,p.city||p.county,p.country].filter(Boolean).filter((v,i,a)=>a.indexOf(v)===i).slice(0,2).join(', ');
     if(name&&Math.abs(st.origin.lat-lat)<1e-9&&Math.abs(st.origin.lon-lon)<1e-9){st.origin.name=name;store.set('origin',st.origin);$('q').value=name}
   }catch{}
 }
