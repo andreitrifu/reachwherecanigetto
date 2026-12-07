@@ -38,6 +38,12 @@ h1 b{color:var(--acc)}
 .lab{display:flex;justify-content:space-between;align-items:baseline;font-weight:600;font-size:14px;margin-bottom:6px}
 .lab output{font-variant-numeric:tabular-nums;color:var(--acc2);font-weight:700;font-size:16px;white-space:nowrap}
 .search{position:relative}
+.search #q{padding-right:46px}
+.locbtn{position:absolute;right:4px;top:4px;width:36px;height:36px;border:0;border-radius:8px;background:none;color:var(--acc);cursor:pointer;display:grid;place-items:center}
+.locbtn:hover{background:color-mix(in srgb,var(--acc) 14%,transparent)}
+.locbtn:disabled{opacity:.5;cursor:progress}
+.locbtn.busy svg{animation:locspin 1.2s linear infinite}
+@keyframes locspin{to{transform:rotate(360deg)}}
 .search input,.row input{width:100%;height:44px;border:1px solid var(--line);border-radius:10px;background:var(--chip);padding:0 12px;font-size:16px}
 input:focus-visible,button:focus-visible{outline:3px solid color-mix(in srgb,var(--acc) 55%,transparent);outline-offset:1px}
 .sugg{position:absolute;left:0;right:0;top:48px;z-index:1000;background:var(--chip);border:1px solid var(--line);border-radius:10px;box-shadow:0 10px 30px #0003;overflow:hidden;display:none}
@@ -113,6 +119,7 @@ input[type=range]{width:100%;accent-color:var(--acc);height:28px}
       <div class="lab"><label for="q">City or address</label></div>
       <div class="search">
         <input id="q" type="search" autocomplete="off" placeholder="Paris, Tokyo, Cluj-Napoca…" value="Paris">
+        <button type="button" class="locbtn" id="loc" title="Use my location" aria-label="Use my location"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.5" fill="currentColor"/><path d="M12 1.5v3M12 19.5v3M1.5 12h3M19.5 12h3"/></svg></button>
         <div class="sugg" id="sugg" role="listbox"></div>
       </div>
       <p class="hint" id="qhint">Drag the pin to fine-tune, or clear this box and click the map to start anywhere.</p>
@@ -662,6 +669,23 @@ function clearOrigin(){ // empty search box = no starting point; the next map cl
   try{history.replaceState(null,'',location.pathname+location.search)}catch{}
   placing(true);
 }
+// "Use my location": only asked when the button is pressed; the position stays in this browser
+$('loc').onclick=()=>{
+  const b=$('loc'),hint=t=>$('qhint').textContent=t;
+  if(!navigator.geolocation){hint("This browser can't share its location. Search for a place instead.");return}
+  b.disabled=true;b.classList.add('busy');hint('Finding your location…');
+  navigator.geolocation.getCurrentPosition(pos=>{
+    b.disabled=false;b.classList.remove('busy');
+    const {latitude:lat,longitude:lon,accuracy:acc}=pos.coords;hideSugg();
+    $('q').value='My location';setOrigin({lat,lon,name:'My location'},false);map.setView([lat,lon],Math.max(13,Math.min(map.getZoom(),15)));nameSpot(lat,lon);
+    hint(`Starting from your location${acc?`, accurate to about ${acc<1000?Math.round(acc/10)*10+' m':(acc/1000).toFixed(1)+' km'}`:''}. Drag the pin to fine-tune.`);
+  },err=>{
+    b.disabled=false;b.classList.remove('busy');
+    hint(err.code===1?"Location access is blocked for this page. Allow it in the browser's site settings (the icon left of the address bar), or search for a place instead."
+      :err.code===3?'Finding your location took too long. Try again, or search for a place instead.'
+      :"Your location isn't available right now. Check that location services are on, or search for a place instead.");
+  },{enableHighAccuracy:true,timeout:15000,maximumAge:60000});
+};
 let nameCtrl;
 async function nameSpot(lat,lon){ // put a readable name for a clicked or dragged spot in the search box
   if(nameCtrl)nameCtrl.abort();nameCtrl=new AbortController();
