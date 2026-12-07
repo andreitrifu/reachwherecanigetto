@@ -3,7 +3,18 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Reach — public transport isochrones</title>
+<title>Where can I get to? Public transport reach map</title>
+<meta name="description" content="See every place you can reach by public transport from any starting point, within your time limit. Official timetables, any city.">
+<!-- Link previews (WhatsApp, Facebook, Messenger, X, Slack, Discord…). Once the site is online, put its full address in front of
+     og-image.png in both image tags below, e.g. https://andreitrifu.github.io/reach/og-image.png: some apps ignore relative paths. -->
+<meta property="og:type" content="website">
+<meta property="og:title" content="Where can I get to?">
+<meta property="og:description" content="Every place you can reach by public transport, from any starting point.">
+<meta property="og:image" content="og-image.png">
+<meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="A glowing map cloud of everywhere reachable by public transport around a starting pin">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="og-image.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&display=swap">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
@@ -30,6 +41,9 @@ button,input,select{font:inherit;color:inherit}
 .app{display:grid;grid-template-columns:380px minmax(0,1fr);height:100%}
 .rail{background:var(--panel);border-right:1px solid var(--line);display:flex;flex-direction:column;overflow:hidden}
 .top{padding:20px 20px 12px}
+.sharebtn{white-space:nowrap;font-size:14px!important;margin-top:10px;width:100%;justify-content:center;display:inline-flex;align-items:center;gap:8px;height:42px;padding:0 12px;border:1px solid var(--line);border-radius:999px;background:var(--chip);color:var(--ink);font:inherit;font-size:14px;font-weight:600;cursor:pointer}
+.sharebtn:hover{border-color:var(--ink)}
+.sharebtn.done{border-color:var(--acc);color:var(--acc2)}
 h1{font-size:30px;line-height:1.05;margin:0 0 4px;font-weight:800;letter-spacing:-.02em}
 h1 b{color:var(--acc)}
 .sub{color:var(--mute);margin:0;font-size:14px}
@@ -60,6 +74,24 @@ input[type=range]{width:100%;accent-color:var(--acc);height:28px}
 .seg button+button{border-left:1px solid var(--line)}
 .seg button.on{background:var(--acc);color:#fff}
 .chips{display:flex;flex-wrap:wrap;gap:6px}
+.dd{position:relative}
+.ddbtn{width:100%;min-height:44px;border:1px solid var(--line);border-radius:10px;background:var(--chip);padding:6px 38px 6px 12px;text-align:left;cursor:pointer;font-size:15px;color:var(--ink);position:relative}
+.ddbtn::after{content:'';position:absolute;right:14px;top:50%;width:8px;height:8px;border:solid var(--mute);border-width:0 2px 2px 0;transform:translateY(-70%) rotate(45deg);transition:transform .15s}
+.ddbtn[aria-expanded="true"]{border-color:var(--ink)}
+.ddbtn[aria-expanded="true"]::after{transform:translateY(-30%) rotate(-135deg)}
+.ddsum{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px}
+.ddsum i{width:9px;height:9px;border-radius:50%;display:inline-block;margin-right:5px}
+.ddsum .ph{color:var(--mute)}
+.ddpanel{margin-top:6px;border:1px solid var(--line);border-radius:10px;background:var(--bg);padding:6px}
+.ddall{display:flex;gap:4px;justify-content:flex-end;padding:0 2px 4px}
+.ddall button{border:0;background:none;color:var(--acc);font-weight:600;font-size:13px;padding:4px 6px;cursor:pointer;border-radius:6px}
+.ddall button:hover{background:var(--chip)}
+.ddgrid{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:2px}
+.ddgrid label{display:flex;align-items:center;gap:7px;min-height:40px;padding:4px 6px;border-radius:8px;cursor:pointer;font-size:14px;line-height:1.2}
+.ddgrid label:hover{background:var(--chip)}
+.ddgrid input{width:18px;height:18px;margin:0;accent-color:var(--acc);flex:none}
+.ddgrid i{display:none}
+.ddgrid input:not(:checked){accent-color:auto}
 .chips button{border:1px solid var(--line);background:var(--chip);border-radius:999px;padding:0 12px;height:36px;cursor:pointer;display:inline-flex;align-items:center;gap:6px}
 .chips button i{width:10px;height:10px;border-radius:50%;display:inline-block}
 .chips button.on{border-color:var(--ink);background:var(--ink);color:var(--bg)}
@@ -73,8 +105,19 @@ input[type=range]{width:100%;accent-color:var(--acc);height:28px}
 .list li button:hover{background:color-mix(in srgb,var(--acc) 8%,transparent)}
 .list .n{font-weight:600}.list .t{font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap;color:var(--acc2)}
 .list .m{color:var(--mute);font-size:13px;grid-column:1/-1}
+.shead{margin:0;padding:8px 12px 2px;font-size:12px;font-weight:700;color:var(--mute);text-transform:uppercase;letter-spacing:.04em}
+#sugg .sclear{color:var(--mute);font-size:13px}
+.serr{margin:0;padding:10px 12px;font-size:13px;color:var(--mute);line-height:1.4}
+.err{color:var(--ink);font-weight:600}
 .retry{border:1px solid var(--line);background:var(--chip);border-radius:8px;height:32px;padding:0 10px;cursor:pointer;font-weight:600;margin-left:4px}
 .foot{color:var(--mute);font-size:12px;padding:10px 20px;border-top:1px solid var(--line)}
+.about{margin-top:6px}
+.about summary{cursor:pointer;color:var(--ink);font-weight:600;width:max-content}
+.about h3{font-size:13px;margin:12px 0 4px;color:var(--ink)}
+.about p,.about li{line-height:1.5;margin:0 0 6px}
+.about ul{padding-left:18px;margin:0 0 6px}
+.foot .visits{margin-top:4px}
+.foot .visits iframe{border:0;height:24px;width:200px;color-scheme:normal}
 .foot .support{margin-top:4px;font-weight:600}
 .foot .support a{color:var(--acc)}
 /* directions panel */
@@ -139,12 +182,18 @@ input[type=range]{width:100%;accent-color:var(--acc);height:28px}
       <div class="seg" id="ch"></div>
     </div>
     <div class="sec">
+      <div class="lab"><span>Transport types</span><output id="mdo"></output></div>
+      <div class="dd" id="modesdd"><button type="button" class="ddbtn" aria-expanded="false" aria-controls="modes"><span class="ddsum"></span></button>
+        <div class="ddpanel" hidden><div class="ddall"><button type="button" data-all="1">Select all</button></div><div class="ddgrid" id="modes"></div></div></div>
+    </div>
+    <div class="sec">
       <div class="lab"><label for="wk">Walk after last stop</label><output id="wko"></output></div>
       <input id="wk" type="range" min="0" max="25" step="1" value="10">
     </div>
     <div class="sec">
       <div class="lab"><span>Show places</span><output id="poio"></output></div>
-      <div class="chips" id="types"></div>
+      <div class="dd" id="typesdd"><button type="button" class="ddbtn" aria-expanded="false" aria-controls="types"><span class="ddsum"></span></button>
+        <div class="ddpanel" hidden><div class="ddall"><button type="button" data-all="1">Select all</button><button type="button" data-none="1">Clear</button></div><div class="ddgrid" id="types"></div></div></div>
       <div id="pnote" aria-live="polite"></div>
     </div>
     <div class="sec">
@@ -153,7 +202,9 @@ input[type=range]{width:100%;accent-color:var(--acc);height:28px}
         <div><b id="s2">–</b><span>km² reached</span></div>
         <div><b id="s3">–</b><span>places</span></div>
       </div>
-      <p class="hint" id="status">Loading…</p>
+      <p class="hint" id="status" aria-live="polite">Loading…</p>
+      <p class="warn" id="cov" hidden></p>
+      <button type="button" class="sharebtn" id="share" title="Share this map" aria-label="Share this map"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M7 8l5-5 5 5"/><path d="M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/></svg><span>Share this map</span></button>
     </div>
     <div class="sec" id="lsec" hidden>
       <div class="lab"><span>Reachable places, quickest first</span></div>
@@ -161,6 +212,24 @@ input[type=range]{width:100%;accent-color:var(--acc);height:28px}
     </div>
   </div>
   <div class="foot">Routing <a href="https://transitous.org" target="_blank" rel="noopener">Transitous</a> (<a href="https://transitous.org/sources/" target="_blank" rel="noopener">timetable sources</a>) · places &amp; map © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors · search <a href="https://photon.komoot.io" target="_blank" rel="noopener">Photon</a> · basemap © Esri
+    <details class="about"><summary>About &amp; privacy</summary>
+      <h3>About</h3>
+      <p>This site shows where you can get to by public transport from any starting point, within a time limit. All transport data (stops, lines, travel times, departures and live delays) comes from <a href="https://transitous.org" target="_blank" rel="noopener">Transitous</a>, which republishes the official timetables that operators release. The site adds no data of its own. Where an operator doesn't publish its timetables, its lines are missing here too.</p>
+      <p>Timetables can change at short notice (strikes, roadworks, cancellations). Before you travel, check with the operator.</p>
+      <h3>Privacy</h3>
+      <p>No account, no cookies, no ads and no tracking of you across sites.</p>
+      <p id="aboutstats" hidden><b>Visitor statistics:</b> the site counts visits with <a href="https://www.goatcounter.com" target="_blank" rel="noopener">GoatCounter</a>, which uses no cookies and stores no personal data. It records the page, the site or campaign you came from, your browser, screen size and country, as totals only. Your IP address is used to tell visits apart and isn't stored.</p>
+      <p>To work, the page sends requests straight from your browser to these services:</p>
+      <ul>
+        <li><b>Transitous</b> (routes and reachable areas): your starting point, destination and departure time. Its <a href="https://transitous.org/privacy" target="_blank" rel="noopener">privacy policy</a> says it logs your IP address, the time and the requested address to fix problems and prevent abuse.</li>
+        <li><b>Photon</b> by komoot (address search): what you type, and the spot you click or drag the pin to, so it can name it.</li>
+        <li><b>OpenStreetMap Overpass servers</b> (places to visit): the map areas being searched.</li>
+        <li><b>Esri</b> (map and satellite images): the map area you're looking at.</li>
+      </ul>
+      <p>Like any website, these services see your IP address. <b>Your location</b> is only read when you press the location button, after your browser asks you. It's then used as a starting point like any other.</p>
+      <p>Your settings, last starting point and already-loaded places are saved in this browser only (local storage), never on a server. <button type="button" class="retry" id="wipe">Delete saved data</button></p>
+    </details>
+    <div class="visits" id="visits" hidden></div>
     <div class="support" id="donate" hidden><a href="https://ko-fi.com/andreitrifu" target="_blank" rel="noopener">Support this site on Ko-fi</a></div></div>
 </aside>
 
@@ -216,20 +285,33 @@ input[type=range]{width:100%;accent-color:var(--acc);height:28px}
 <script>
 {
 const API='https://api.transitous.org/api/v1/one-to-all';
+// Plain-language reason for a failed request to one of the services
+function whyFailed(e,res,svc){
+  if(!navigator.onLine)return "You seem to be offline. Check your connection";
+  if(e&&e.name==='TimeoutError')return `${svc} took too long to answer`;
+  if(res&&res.status===429)return `${svc} is getting too many requests right now`;
+  if(res&&res.status>=500)return `${svc} is having trouble right now (error ${res.status})`;
+  if(res)return `${svc} refused the request (error ${res.status})`;
+  return `${svc} isn't answering`;
+}
+// fetch that gives up after ms; aborting the outer signal still cancels it
+function fetchT(url,ms,outer){const c=new AbortController(),t=setTimeout(()=>c.abort(new DOMException('timeout','TimeoutError')),ms);
+  if(outer)outer.addEventListener('abort',()=>c.abort(outer.reason||new DOMException('aborted','AbortError')),{once:true});
+  return fetch(url,{signal:c.signal}).catch(e=>{throw c.signal.reason&&c.signal.reason.name==='TimeoutError'?c.signal.reason:e}).finally(()=>clearTimeout(t))}
 const WALK=80; // metres per minute, ~4.8 km/h
 const BANDS=['#b8240a','#e2400f','#ff5a1f','#ff8250','#ffa982','#ffcfb6'];
-const TYPES=[
-  {id:'beach',label:'Beach',c:'#0a8fbf',q:['natural=beach']},
+const TYPES=[ // in pairs for the two-column list: longer names on the left
   {id:'museum',label:'Museum',c:'#7a3fd1',q:['tourism=museum','tourism=gallery']},
-  {id:'attraction',label:'Attraction',c:'#d1157a',q:['tourism=attraction','tourism=theme_park']},
-  {id:'viewpoint',label:'Viewpoint',c:'#2b6a3f',q:['tourism=viewpoint']},
-  {id:'park',label:'Park',c:'#3d9a3a',q:['leisure=park','leisure=nature_reserve']},
-  {id:'zoo',label:'Zoo & aquarium',c:'#b8860b',q:['tourism=zoo','tourism=aquarium']},
-  {id:'castle',label:'Castle & monument',c:'#6b4a2b',q:['historic=castle','historic=monument','historic=ruins']},
   {id:'theatre',label:'Theatre',c:'#24439c',q:['amenity=theatre','amenity=arts_centre']},
-  {id:'peak',label:'Mountain peak',c:'#555',q:['natural=peak']},
-  {id:'worship',label:'Place of worship',c:'#00838f',q:['amenity=place_of_worship']},
+  {id:'attraction',label:'Attraction',c:'#d1157a',q:['tourism=attraction','tourism=theme_park']},
   {id:'activity',label:'Activities',c:'#f2b705',q:['amenity=cinema','leisure=bowling_alley','leisure=escape_game','leisure=water_park','leisure=trampoline_park','leisure=ice_rink','leisure=miniature_golf','leisure=amusement_arcade']},
+  {id:'castle',label:'Castle & monument',c:'#6b4a2b',q:['historic=castle','historic=monument','historic=ruins']},
+  {id:'viewpoint',label:'Viewpoint',c:'#2b6a3f',q:['tourism=viewpoint']},
+  {id:'worship',label:'Place of worship',c:'#00838f',q:['amenity=place_of_worship']},
+  {id:'park',label:'Park',c:'#3d9a3a',q:['leisure=park','leisure=nature_reserve']},
+  {id:'peak',label:'Mountain peak',c:'#555',q:['natural=peak']},
+  {id:'beach',label:'Beach',c:'#0a8fbf',q:['natural=beach']},
+  {id:'zoo',label:'Zoo & aquarium',c:'#b8860b',q:['tourism=zoo','tourism=aquarium']},
   {id:'mall',label:'Mall',c:'#1d1d1f',q:['shop=mall']}
 ];
 const $=id=>document.getElementById(id);
@@ -241,10 +323,12 @@ const st={
   origin:store.get('origin',{lat:48.8566,lon:2.3522,name:'Paris'}),
   max:store.get('max',45), changes:store.get('changes',2), walk:store.get('walk',10),
   types:new Set(store.get('types',['museum'])),
+  modes:new Set(store.get('modes',['rail','metro','tram','bus','ferry','cable','other'])),
   tz:store.get('tz',Intl.DateTimeFormat().resolvedOptions().timeZone),tzFor:null,
   stops:[], fetched:null, pois:[], poiInfo:null, reach:[]
 };
 $('q').value=st.origin?.name||'';
+{const ok=['rail','metro','tram','bus','ferry','cable','other'];for(const m of [...st.modes])if(!ok.includes(m))st.modes.delete(m);if(!st.modes.size)ok.forEach(m=>st.modes.add(m))}
 
 /* ---------- map ---------- */
 const dark=()=>document.documentElement.dataset.theme==='dark'||(document.documentElement.dataset.theme!=='light'&&matchMedia('(prefers-color-scheme: dark)').matches);
@@ -345,17 +429,51 @@ function legend(){
   $('lticks').innerHTML=[0,Math.round(step*2),Math.round(step*4),st.max].map(v=>`<span>${v} min</span>`).join('');
 }
 $('ch').innerHTML=[0,1,2,3,4,5,6].map(n=>`<button type="button" data-n="${n}">${n===6?'6+':n}</button>`).join('');
-$('types').innerHTML=TYPES.map(t=>`<button type="button" data-t="${t.id}" aria-pressed="false"><i style="background:${t.c}"></i>${t.label}</button>`).join('');
+$('types').innerHTML=TYPES.map(t=>`<label><input type="checkbox" data-t="${t.id}" style="accent-color:${t.c}"><span><i style="background:${t.c}"></i>${t.label}</span></label>`).join('');
+// dropdowns: open inside the side panel (no floating layer), close on a click elsewhere or Esc
+function dropdown(id){const d=$(id),b=d.querySelector('.ddbtn'),p=d.querySelector('.ddpanel');
+  const set=o=>{p.hidden=!o;b.setAttribute('aria-expanded',o)};
+  b.onclick=()=>{const o=p.hidden;for(const x of document.querySelectorAll('.dd'))if(x!==d)x.querySelector('.ddpanel').hidden=true,x.querySelector('.ddbtn').setAttribute('aria-expanded',false);set(o)};
+  document.addEventListener('click',e=>{if(!d.contains(e.target))set(false)});
+  d.addEventListener('keydown',e=>{if(e.key==='Escape'&&!p.hidden){e.stopPropagation();set(false);b.focus()}})}
+dropdown('modesdd');dropdown('typesdd');
+const summary=(items,all,empty,allTxt)=>!items.length?`<span class="ph">${empty}</span>`:items.length===all?allTxt:
+  items.slice(0,3).map(x=>`<span>${x.c?`<i style="background:${x.c}"></i>`:''}${esc(x.label)}</span>`).join('')+(items.length>3?`<span class="ph">+${items.length-3} more</span>`:'');
 function syncUI(){
   $('mx').value=st.max;$('mxo').textContent=fmtMin(st.max);
   $('wk').value=st.walk;$('wko').textContent=st.walk+' min';
   $('cho').textContent=st.changes===0?'direct only':st.changes>=6?'any':'up to '+st.changes;
   for(const b of $('ch').children) b.classList.toggle('on',+b.dataset.n===st.changes);
-  for(const b of $('types').children){const on=st.types.has(b.dataset.t);b.classList.toggle('on',on);b.setAttribute('aria-pressed',on)}
+  for(const c of $('modes').querySelectorAll('input')){c.checked=st.modes.has(c.dataset.g);c.disabled=c.checked&&st.modes.size===1}
+  $('mdo').textContent=allModes()?'':st.modes.size+' of '+MODE_GROUPS.length;
+  $('modesdd').querySelector('.ddsum').innerHTML=summary(MODE_GROUPS.filter(g=>st.modes.has(g.id)),MODE_GROUPS.length,'','All transport types');
+  for(const c of $('types').querySelectorAll('input'))c.checked=st.types.has(c.dataset.t);
+  $('typesdd').querySelector('.ddsum').innerHTML=summary(TYPES.filter(t=>st.types.has(t.id)),TYPES.length,'Choose places to show','All place types');
   $('tzl').textContent=st.tz.replace(/_/g,' ');
   if(depNow)fillNow(); // the city's time zone may have just changed
   legend();
 }
+// transport-type groups, in Transitous's own mode names
+const MODE_GROUPS=[ // in pairs for the two-column list: longer names on the left
+  {id:'rail',label:'Train',m:['RAIL','HIGHSPEED_RAIL','LONG_DISTANCE','NIGHT_RAIL','REGIONAL_FAST_RAIL','REGIONAL_RAIL','SUBURBAN']},
+  {id:'metro',label:'Metro',m:['SUBWAY','METRO']},
+  {id:'bus',label:'Bus & coach',m:['BUS','COACH']},
+  {id:'tram',label:'Tram',m:['TRAM']},
+  {id:'cable',label:'Cable car & funicular',m:['FUNICULAR','AERIAL_LIFT','AREAL_LIFT','CABLE_CAR']},
+  {id:'ferry',label:'Ferry',m:['FERRY']},
+  {id:'other',label:'Other',m:['AIRPLANE','OTHER']}];
+let modeTimer;
+const allModes=()=>st.modes.size===MODE_GROUPS.length;
+const modesParam=()=>allModes()?'':'&transitModes='+MODE_GROUPS.filter(g=>st.modes.has(g.id)).flatMap(g=>g.m).join(',');
+$('modes').innerHTML=MODE_GROUPS.map(g=>`<label><input type="checkbox" data-g="${g.id}">${g.label}</label>`).join('');
+$('modesdd').querySelector('.ddall').addEventListener('click',e=>{if(!e.target.closest('button')||allModes())return;
+  st.modes=new Set(MODE_GROUPS.map(g=>g.id));modesChanged()});
+$('modes').addEventListener('change',e=>{const g=e.target.dataset.g;if(!g)return;
+  if(!e.target.checked){if(st.modes.size===1){e.target.checked=true;return}st.modes.delete(g)}else st.modes.add(g); // keep at least one
+  modesChanged()});
+function modesChanged(){
+  store.set('modes',[...st.modes]);syncUI();closeRoute();
+  clearTimeout(modeTimer);modeTimer=setTimeout(loadStops,800)} // toggling several types in a row makes one search
 const fmtMin=m=>m<60?m+' min':Math.floor(m/60)+' h'+(m%60?' '+m%60+' min':'');
 
 // default departure: the moment the page was opened, shown in the chosen city's local time
@@ -382,24 +500,32 @@ let ctrl=null;
 const busy=t=>{$('busy').style.display=t?'block':'none';$('busy').textContent=t||''};
 async function loadStops(){
   if(!st.origin) return;
-  const want={lat:st.origin.lat,lon:st.origin.lon,max:st.max,ch:st.changes,date:$('dd').value,time:$('dt').value,tz:st.tz};
-  const f=st.fetched;
-  if(f&&f.lat===want.lat&&f.lon===want.lon&&f.date===want.date&&f.time===want.time&&f.tz===want.tz&&want.max<=f.max&&want.ch<=f.ch){apply();return}
+  const want={lat:st.origin.lat,lon:st.origin.lon,max:st.max,ch:st.changes,date:$('dd').value,time:$('dt').value,tz:st.tz,modes:modesParam(),now:depNow?opened.getTime():0};
+  const same=f=>f&&f.lat===want.lat&&f.lon===want.lon&&f.date===want.date&&f.time===want.time&&f.tz===want.tz&&f.modes===want.modes&&f.now===want.now&&want.max<=f.max&&want.ch<=f.ch;
+  if(same(st.fetched)){apply();return}
+  const hit=reachCache.find(c=>same(c.want)); // searched before in this visit: reuse it, no new request
+  if(hit){if(ctrl)ctrl.abort();st.stops=hit.stops;st.fetched=hit.want;$('cov').hidden=true;busy('');apply(fitFor(want));checkCoverage(want);return}
   if(ctrl) ctrl.abort();ctrl=new AbortController();
   const oKey=want.lat.toFixed(3)+','+want.lon.toFixed(3);
+  if(st.tzFor!==oKey&&tzCache.has(want.lat.toFixed(1)+','+want.lon.toFixed(1))){ // time zone known for this area already
+    const tz=tzCache.get(want.lat.toFixed(1)+','+want.lon.toFixed(1));st.tzFor=oKey;if(tz!==st.tz){st.tz=tz;store.set('tz',tz);syncUI()}want.tz=st.tz}
   if(st.tzFor!==oKey){ // learn the city's own time zone from a tiny request first
     busy('Checking local time…');
     try{const pr=await fetch(`${API}?one=${want.lat.toFixed(6)},${want.lon.toFixed(6)}&time=${encodeURIComponent(new Date().toISOString())}&maxTravelTime=20&maxTransfers=0`,{signal:ctrl.signal});
       const pj=await pr.json();const tz=(pj.all||[]).find(a=>a.place?.tz)?.place.tz;
-      st.tzFor=oKey;if(tz&&tz!==st.tz){st.tz=tz;store.set('tz',tz);syncUI()}want.tz=st.tz;
+      st.tzFor=oKey;if(tz){tzCache.set(want.lat.toFixed(1)+','+want.lon.toFixed(1),tz);if(tz!==st.tz){st.tz=tz;store.set('tz',tz);syncUI()}}want.tz=st.tz;
     }catch(e){if(e.name==='AbortError')return}
   }
-  const maxT=Math.max(want.max,30);
-  const url=`${API}?one=${want.lat.toFixed(6)},${want.lon.toFixed(6)}&time=${encodeURIComponent(depNow?opened.toISOString():zonedISO(want.date,want.time,want.tz))}&maxTravelTime=${maxT}&maxTransfers=${Math.min(want.ch,6)}&arriveBy=false`;
-  busy('Finding connections…');$('status').textContent='';
+  // ask for a little more than needed (next step of 30/60/90/120/180/240 min), so a longer trip limit
+  // or dragging the slider further usually needs no new request
+  const maxT=[30,60,90,120,180,240].find(x=>x>=want.max)||240;
+  if(!(await waitTurn(ctrl.signal)))return;
+  const url=`${API}?one=${want.lat.toFixed(6)},${want.lon.toFixed(6)}&time=${encodeURIComponent(depNow?opened.toISOString():zonedISO(want.date,want.time,want.tz))}&maxTravelTime=${maxT}&maxTransfers=${Math.min(want.ch,6)}&arriveBy=false${want.modes}`;
+  busy('Finding connections…');$('status').textContent='';$('cov').hidden=true;
+  let res;
   try{
-    const res=await fetch(url,{signal:ctrl.signal});
-    if(!res.ok) throw new Error('Routing service answered '+res.status);
+    res=await fetchT(url,60000,ctrl.signal);
+    if(!res.ok) throw new Error('status '+res.status);
     const rd=res.body.getReader();const parts=[];let got=0;
     for(;;){const {done,value}=await rd.read();if(done)break;parts.push(value);got+=value.length;busy(`Downloading timetable results… ${(got/1e6).toFixed(1)} MB`)}
     busy('Drawing…');
@@ -413,8 +539,54 @@ async function loadStops(){
       if(!o||rec.d<o.d||(rec.d===o.d&&rec.ch<o.ch)) seen.set(key,rec)}
     st.stops=[...seen.values()].sort((a,b)=>a.d-b.d);
     st.fetched={...want,max:maxT};
-    busy('');apply(true);
-  }catch(e){if(e.name==='AbortError')return;busy('');$('status').textContent='Could not load connections: '+e.message+'. Try again in a moment.'}
+    reachCache.unshift({want:st.fetched,stops:st.stops});reachCache.length=Math.min(reachCache.length,12);
+    busy('');apply(fitFor(want));loadTries=0;checkCoverage(want);
+  }catch(e){
+    if(e.name==='AbortError')return;busy('');
+    st.stops=[];st.reach=[];st.fetched=null;draw();refreshPois(); // don't leave the previous search on the map
+    for(const id of ['s1','s2'])$(id).textContent='–';
+    const why=whyFailed(e,res&&!res.ok?res:null,'The timetable service (Transitous)'),again=loadTries++<1&&(!res||res.status>=500||res.status===429);
+    $('status').innerHTML=`<span class="err">${esc(why)}, so the reachable area couldn't be loaded.</span> ${again?'Trying again in a few seconds… ':''}<button type="button" class="retry" id="reload">Try again</button>`;
+    if(again)setTimeout(()=>{if(st.origin&&!st.fetched&&$('reload'))loadStops()},5000);
+  }
+}
+let loadTries=0,fitKey='';
+const fitFor=w=>{const k=w.lat+','+w.lon;if(k===fitKey)return false;fitKey=k;return true}; // zoom to the area once per starting point
+const reachCache=[],tzCache=new Map(); // this visit's results, so going back to an earlier search costs nothing
+// Fair use of Transitous: at most one reach search every 2 s and 30 every 10 min from this page.
+const sent=[];
+async function waitTurn(signal){
+  for(;;){const now=Date.now();while(sent.length&&now-sent[0]>600000)sent.shift();
+    const wait=Math.max(sent.length?2000-(now-sent[sent.length-1]):0,sent.length>=30?600000-(now-sent[0]):0);
+    if(wait<=0){sent.push(now);return true}
+    if(wait>3000)busy(`Lots of searches in a short time. To share Transitous fairly, the next one starts in ${Math.ceil(wait/1000)} s…`);
+    const ok=await new Promise(r=>{const t=setTimeout(()=>r(true),Math.min(wait,1000));signal.addEventListener('abort',()=>{clearTimeout(t);r(false)},{once:true})});
+    if(!ok)return false}
+}
+$('status').addEventListener('click',e=>{if(e.target.id==='reload'){loadTries=0;loadStops()}});
+
+/* ---------- coverage: say so when Transitous has little or no timetable data around the start ---------- */
+let covRun=0;const knownStops=new Map(); // stops Transitous knows around a start point, asked once per place
+async function checkCoverage(want){
+  const run=++covRun,box=$('cov'),o={lat:want.lat,lon:want.lon};
+  const near=st.stops.filter(s=>dist(s,o)<1500).length;
+  if(st.stops.length>=15&&near>=2){box.hidden=true;return}
+  if(!allModes()){ // fewer results are expected with fewer transport types: no warning about coverage
+    if(st.stops.length){box.hidden=true;return}
+    box.innerHTML='<b>Nothing reachable with the selected transport types.</b> Try turning on more types, a longer trip or a longer walk.';box.hidden=false;return}
+  const ck=o.lat.toFixed(3)+','+o.lon.toFixed(3);
+  // few results: look at all stops Transitous knows within about 3 km, whatever their departure times
+  const d=0.027,dx=d/Math.cos(o.lat*Math.PI/180);let known=null;
+  if(knownStops.has(ck))known=knownStops.get(ck);
+  else try{const r=await fetchT(`https://api.transitous.org/api/v1/map/stops?min=${o.lat-d},${o.lon-dx}&max=${o.lat+d},${o.lon+dx}`,15000);if(r.ok){known=await r.json();knownStops.set(ck,known)}}catch{}
+  if(run!==covRun||!st.origin||st.origin.lat!==want.lat||st.origin.lon!==want.lon)return;
+  const src='<a href="https://transitous.org/sources/" target="_blank" rel="noopener">timetable sources</a>';
+  let msg;
+  if(known&&!known.length) msg=`<b>No timetable data here.</b> Transitous has no stops within about 3 km of this point, so public transport here (if there is any) can't be shown. Its ${src} list what's covered.`;
+  else if(!st.stops.length) msg=`<b>No departures found.</b> There are stops nearby${known?` (${known.length} within about 3 km)`:''}, but none can be reached with these settings at this time. Try another time, a longer walk or a longer trip.`;
+  else if(known&&known.length<15) msg=`<b>Little timetable data here.</b> Transitous knows only ${known.length} stop${known.length>1?'s':''} within about 3 km. This can be a quiet area, or an operator whose timetables aren't published to Transitous. Check its ${src}.`;
+  else msg=`<b>Few connections found.</b> Only ${st.stops.length} stop${st.stops.length>1?'s are':' is'} reachable with these settings. If you expected more, some operators here may be missing from the ${src}, or there's little service at this time.`;
+  box.innerHTML=msg;box.hidden=false;
 }
 
 /* ---------- filtering ---------- */
@@ -636,7 +808,15 @@ map.on('click',e=>{
 
 /* ---------- city search (Photon) ---------- */
 let sTimer,sCtrl,sugg=[],sIdx=-1;
-$('q').addEventListener('input',()=>{clearTimeout(sTimer);if(!$('q').value.trim()){hideSugg();clearOrigin();return}sTimer=setTimeout(search,250)});
+$('q').addEventListener('input',()=>{clearTimeout(sTimer);if(!$('q').value.trim()){hideSugg();clearOrigin();showRecent();return}sTimer=setTimeout(search,250)});
+// recent searches: shown when the box is empty, or still holds the current place, and gets focus
+const recent=()=>store.get('recent',[]);
+function showRecent(){const r=recent(),v=$('q').value.trim();
+  if(!r.length||(v&&!(st.origin&&v===st.origin.name)))return;
+  sugg=r.map(x=>({...x,recent:true}));sIdx=-1;renderSugg()}
+function addRecent(x){if(!x||x.lat==null)return;const k=x.name+'|'+(x.sub||'');
+  store.set('recent',[{name:x.name,sub:x.sub||'',lat:+x.lat,lon:+x.lon,zoom:x.zoom||null},...recent().filter(r=>r.name+'|'+(r.sub||'')!==k)].slice(0,6))}
+$('q').addEventListener('focus',showRecent);
 $('q').addEventListener('keydown',e=>{
   if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();sIdx=(sIdx+(e.key==='ArrowDown'?1:-1)+sugg.length)%sugg.length;renderSugg()}
   else if(e.key==='Enter'){e.preventDefault();if(sugg.length)choose(sugg[Math.max(0,sIdx)])}
@@ -648,7 +828,7 @@ async function search(){
   if(sCtrl)sCtrl.abort();sCtrl=new AbortController();
   // results near the part of the map you're looking at come first, so "Via Roma 5" finds the local one
   const c=map.getCenter(),bias=map.getZoom()>=6?`&lat=${c.lat.toFixed(4)}&lon=${c.lng.toFixed(4)}&zoom=${Math.min(14,map.getZoom())}&location_bias_scale=0.3`:'';
-  try{const r=await fetch(`https://photon.komoot.io/api/?q=${encodeURIComponent(q)}&limit=8&lang=en${bias}`,{signal:sCtrl.signal});const j=await r.json();
+  try{const r=await fetchT(`https://photon.komoot.io/api/?q=${encodeURIComponent(q)}&limit=8&lang=en${bias}`,12000,sCtrl.signal);if(!r.ok)throw new Error('status '+r.status);const j=await r.json();
     const num=(q.match(/(?:^|[\s,])(\d+[a-z]?)(?=[\s,]|$)/i)||[])[1],seen=new Set();
     const hasNum=num&&j.features.some(f=>(f.properties.housenumber||'').toLowerCase()===num.toLowerCase());
     sugg=[];
@@ -659,7 +839,8 @@ async function search(){
       const note=num&&!hasNum&&p.type==='street'?`No. ${num} isn't on the map; this starts on the street`:'';
       sugg.push({name,sub,note,lat:f.geometry.coordinates[1],lon:f.geometry.coordinates[0],zoom:p.housenumber?16:p.type==='street'?15:p.type==='city'?11:13});
       if(sugg.length===6)break}
-    sIdx=-1;renderSugg()}catch{}
+    sIdx=-1;renderSugg()}catch(e){if(e.name==='AbortError')return;sugg=[];
+    $('sugg').innerHTML=`<p class="serr">${esc(whyFailed(e,null,'Address search (Photon)'))}. Keep typing to try again, or click the map to start anywhere.</p>`;$('sugg').style.display='block'}
 }
 const NUM_FIRST=new Set(['US','GB','IE','CA','AU','NZ','FR','ZA','LU','IL','PH','SG','MY','IN','HK']);
 function fmtAddr(p){ // "Via Gabriele Camozzi 14", "10 Downing Street"
@@ -667,11 +848,12 @@ function fmtAddr(p){ // "Via Gabriele Camozzi 14", "10 Downing Street"
   const a=NUM_FIRST.has((p.countrycode||'').toUpperCase())?`${p.housenumber} ${p.street}`:`${p.street} ${p.housenumber}`;
   return p.name&&!p.name.includes(p.housenumber)?`${p.name}, ${a}`:a; // a named building keeps its name
 }
-function renderSugg(){$('sugg').style.display=sugg.length?'block':'none';
-  $('sugg').innerHTML=sugg.map((s,i)=>`<button type="button" role="option" data-i="${i}" class="${i===sIdx?'on':''}">${esc(s.name)}<small>${esc(s.sub)}${s.note?`<br><i>${esc(s.note)}</i>`:''}</small></button>`).join('')}
-$('sugg').addEventListener('click',e=>{const b=e.target.closest('button');if(b)choose(sugg[+b.dataset.i])});
+function renderSugg(){$('sugg').style.display=sugg.length?'block':'none';const rec=sugg[0]?.recent;
+  $('sugg').innerHTML=(rec?'<p class="shead">Recent searches</p>':'')+sugg.map((s,i)=>`<button type="button" role="option" data-i="${i}" class="${i===sIdx?'on':''}">${esc(s.name)}<small>${esc(s.sub)}${s.note?`<br><i>${esc(s.note)}</i>`:''}</small></button>`).join('')
+    +(rec?'<button type="button" class="sclear" data-clear="1">Clear recent searches</button>':'')}
+$('sugg').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.clear){store.set('recent',[]);hideSugg();$('q').focus();return}choose(sugg[+b.dataset.i])});
 function hideSugg(){$('sugg').style.display='none'}
-function choose(s){hideSugg();$('q').value=s.name;setOrigin(s,s.zoom||11)}
+function choose(s){hideSugg();$('q').value=s.name;addRecent(s);setOrigin(s,s.zoom||11)}
 function setOrigin(o,recenter){
   st.origin={lat:+o.lat,lon:+o.lon,name:o.name};store.set('origin',st.origin);
   pin.setLatLng([o.lat,o.lon]);if(!map.hasLayer(pin))pin.addTo(map);
@@ -682,7 +864,7 @@ function placing(on){$('map').classList.toggle('placing',on);$('pick').hidden=!o
 function clearOrigin(){ // empty search box = no starting point; the next map click sets one
   closeRoute();
   if(!st.origin&&$('map').classList.contains('placing'))return;
-  st.origin=null;store.set('origin',null);if(ctrl)ctrl.abort();busy('');
+  st.origin=null;store.set('origin',null);if(ctrl)ctrl.abort();busy('');$('cov').hidden=true;covRun++;
   pin.remove();map.closePopup();st.stops=[];st.reach=[];st.fetched=null;draw();refreshPois();
   for(const id of ['s1','s2','s3'])$(id).textContent='–';
   $('status').textContent='No starting point yet. Search for a place, or click the map where you want to start.';
@@ -706,9 +888,22 @@ $('loc').onclick=()=>{
       :"Your location isn't available right now. Check that location services are on, or search for a place instead.");
   },{enableHighAccuracy:true,timeout:15000,maximumAge:60000});
 };
+// Visitor statistics with GoatCounter (goatcounter.com): no cookies, no personal data stored, so no consent banner.
+// It counts visits and where visitors came from (the referring site or campaign), browser, screen size and country.
+// Put your GoatCounter code here (the "MYCODE" in MYCODE.goatcounter.com) to switch it on; empty = off.
+const GOATCOUNTER='';
+const SHOW_VISITS=false; // true = show the public visit count in the footer (also enable "Allow adding visitor counts" in GoatCounter's settings)
+if(GOATCOUNTER&&location.protocol==='https:'){ // never counts the page opened from a file or on your own computer
+  const sc=document.createElement('script');sc.async=true;sc.src='https://gc.zgo.at/count.js';sc.dataset.goatcounter=`https://${GOATCOUNTER}.goatcounter.com/count`;
+  if(SHOW_VISITS)sc.onload=()=>{try{window.goatcounter.visit_count({append:'#visits'});$('visits').hidden=false}catch{}};
+  document.head.append(sc);
+  $('aboutstats').hidden=false;
+}
 // Your own donation page (Ko-fi, Buy Me a Coffee, GitHub Sponsors…). Leave empty to hide the "Support this site" link.
 const DONATE_URL='https://ko-fi.com/andreitrifu';
 if(DONATE_URL){$('donate').querySelector('a').href=DONATE_URL;$('donate').hidden=false}
+$('wipe').onclick=()=>{try{for(const k of Object.keys(localStorage))if(k.startsWith('reach.'))localStorage.removeItem(k)}catch{}
+  $('wipe').replaceWith(Object.assign(document.createElement('b'),{textContent:'Deleted. Reloading the page will start fresh.'}))};
 let nameCtrl;
 async function nameSpot(lat,lon){ // put a readable name for a clicked or dragged spot in the search box
   if(nameCtrl)nameCtrl.abort();nameCtrl=new AbortController();
@@ -737,6 +932,7 @@ function decodePoly(str,prec){const f=10**(prec||6),out=[];let i=0,lat=0,lng=0;
 const towards=l=>{const h=l.headsign||'',end=l.tripTo?.name||''; // operators sometimes send a code ("VACK") instead of a destination
   return (!h||(/^[A-Z0-9]{2,5}$/.test(h)&&end))?(end||h||'—'):h};
 function delay(sched,real){if(!sched||!real)return '';const d=Math.round((new Date(real)-new Date(sched))/60000);return d>0?` <span class="late">+${d} min</span>`:''}
+const planCache=new Map();
 async function showRoute(dest){
   if(!st.origin)return;
   map.closePopup();rt={dest,its:[],sel:0};
@@ -744,8 +940,10 @@ async function showRoute(dest){
   box.innerHTML=`<div class="rhead"><h2>Directions to ${esc(dest.name)}<small>Finding connections…</small></h2><button type="button" class="x" id="rclose" aria-label="Close directions">×</button></div>`;
   $('rail').scrollTop=0;if(innerWidth<=760)box.scrollIntoView({behavior:'smooth'});
   const time=depNow?opened.toISOString():zonedISO($('dd').value,$('dt').value,st.tz);
-  const base=`https://api.transitous.org/api/v1/plan?fromPlace=${st.origin.lat.toFixed(6)},${st.origin.lon.toFixed(6)}&toPlace=${(+dest.lat).toFixed(6)},${(+dest.lon).toFixed(6)}&time=${encodeURIComponent(time)}${st.changes<6?'&maxTransfers='+(st.changes+1):''}`; // the planner's maxTransfers counts rides (changes + 1), unlike one-to-all
-  const plan=async extra=>{const r=await fetch(base+extra);if(!r.ok)throw new Error('the journey planner answered '+r.status);return (await r.json()).itineraries||[]};
+  const base=`https://api.transitous.org/api/v1/plan?fromPlace=${st.origin.lat.toFixed(6)},${st.origin.lon.toFixed(6)}&toPlace=${(+dest.lat).toFixed(6)},${(+dest.lon).toFixed(6)}&time=${encodeURIComponent(time)}${st.changes<6?'&maxTransfers='+(st.changes+1):''}${modesParam()}`; // the planner's maxTransfers counts rides (changes + 1), unlike one-to-all
+  let lastRes=null;const plan=async extra=>{const u=base+extra;if(planCache.has(u))return planCache.get(u);
+    const r=lastRes=await fetchT(u,45000);if(!r.ok)throw new Error('status '+r.status);lastRes=null;const its=(await r.json()).itineraries||[];
+    planCache.set(u,its);if(planCache.size>30)planCache.delete(planCache.keys().next().value);return its};
   try{
     // 1) planner defaults: shortest walks when a stop is close enough (its own walking limit is ~15 min)
     let its=await plan('');if(rt?.dest!==dest)return;
@@ -759,7 +957,9 @@ async function showRoute(dest){
     rt.its=its.slice(0,6);
     if(!rt.its.length){box.querySelector('small').textContent='No connection found for this departure time, even allowing a longer walk. Try a later time or allow more changes.';return}
     renderRoute();
-  }catch(e){if(rt?.dest===dest)box.querySelector('small').textContent='Could not load directions: '+e.message+'.'}
+  }catch(e){if(rt?.dest!==dest)return;
+    box.querySelector('small').innerHTML=`<span class="err">${esc(whyFailed(e,lastRes,'The journey planner (Transitous)'))}.</span> <button type="button" class="retry" id="rretry">Try again</button>`;
+    $('rretry').onclick=()=>showRoute(dest)}
 }
 /* ---------- fares ---------- */
 // Transitous has no prices, so the site shows no fare of its own: only the operator's fare page when the data links one.
@@ -858,18 +1058,43 @@ $('route').addEventListener('click',e=>{
 /* ---------- control events ---------- */
 let fTimer;const later=fn=>{clearTimeout(fTimer);fTimer=setTimeout(fn,350)};
 $('mx').addEventListener('input',()=>{st.max=+$('mx').value;store.set('max',st.max);syncUI();
-  if(st.fetched&&st.max<=st.fetched.max)apply();else later(loadStops)});
+  if(st.fetched&&st.max<=st.fetched.max)apply()});
+$('mx').addEventListener('change',()=>{if(!st.fetched||st.max>st.fetched.max)loadStops()}); // released (or set with the keyboard)
 $('wk').addEventListener('input',()=>{st.walk=+$('wk').value;store.set('walk',st.walk);syncUI();if(st.stops.length)apply()});
 $('ch').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;st.changes=+b.dataset.n;store.set('changes',st.changes);syncUI();loadStops()});
-$('types').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const t=b.dataset.t;st.types.has(t)?st.types.delete(t):st.types.add(t);store.set('types',[...st.types]);syncUI();loadPois()});
+$('types').addEventListener('change',e=>{const t=e.target.dataset.t;if(!t)return;e.target.checked?st.types.add(t):st.types.delete(t);store.set('types',[...st.types]);syncUI();loadPois()});
+$('typesdd').querySelector('.ddall').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+  st.types=new Set(b.dataset.all?TYPES.map(t=>t.id):[]);store.set('types',[...st.types]);syncUI();loadPois()});
 for(const id of ['dd','dt']) $(id).addEventListener('change',()=>{depNow=false;fillNowBtn();st.fetched=null;loadStops()});
 function fillNowBtn(){$('now').classList.toggle('on',depNow);$('now').setAttribute('aria-pressed',depNow)}
 $('now').addEventListener('click',()=>{opened=new Date();depNow=true;fillNow();st.fetched=null;loadStops()});
 
 /* shareable link: #lat,lon,max,changes,walk */
-function share(){if(!st.origin)return;try{history.replaceState(null,'','#'+[st.origin.lat.toFixed(5),st.origin.lon.toFixed(5),st.max,st.changes,st.walk].join(','))}catch{}}
-(function(){const h=location.hash.slice(1).split(',').map(Number);
-  if(h.length===5&&h.every(Number.isFinite)){st.origin={lat:h[0],lon:h[1],name:'Shared location'};$('q').value='Shared location';nameSpot(h[0],h[1]);if(!map.hasLayer(pin))pin.addTo(map);st.max=h[2];st.changes=h[3];st.walk=h[4];pin.setLatLng([h[0],h[1]]);map.setView([h[0],h[1]],11)}})();
+// shareable link: #lat,lon,max,changes,walk[,m=rail.metro][,p=museum.park][,n=Name]
+function shareHash(){if(!st.origin)return '';
+  const h=[st.origin.lat.toFixed(5),st.origin.lon.toFixed(5),st.max,st.changes,st.walk];
+  if(!allModes())h.push('m='+[...st.modes].join('.'));
+  h.push('p='+[...st.types].join('.'));
+  if(st.origin.name&&!/^(Selected point|My location|Shared location)$/.test(st.origin.name))h.push('n='+encodeURIComponent(st.origin.name));
+  return '#'+h.join(',')}
+function share(){if(!st.origin)return;try{history.replaceState(null,'',shareHash())}catch{}}
+$('share').onclick=async()=>{
+  const b=$('share'),lab=b.querySelector('span'),flash=t=>{lab.textContent=t;b.classList.add('done');setTimeout(()=>{lab.textContent='Share this map';b.classList.remove('done')},2200)};
+  const url=location.href.split('#')[0]+shareHash(),place=st.origin?.name&&!/^(Selected point|Shared location|My location)$/.test(st.origin.name)?st.origin.name:'';
+  const text=st.origin?`Everywhere you can reach by public transport${place?' from '+place:''} in ${fmtMin(st.max)}`:'See where you can get to by public transport';
+  if(navigator.share&&matchMedia('(pointer:coarse)').matches){try{await navigator.share({title:'Where can I get to?',text,url});return}catch(e){if(e.name==='AbortError')return}}
+  try{await navigator.clipboard.writeText(url);flash(location.protocol==='file:'?'Link copied (works once the site is online)':'Link copied')}
+  catch{prompt('Copy this link:',url)}
+};
+(function(){const parts=location.hash.slice(1).split(','),h=parts.slice(0,5).map(Number),kv={};
+  for(const x of parts.slice(5)){const i=x.indexOf('=');if(i>0)kv[x.slice(0,i)]=x.slice(i+1)}
+  if(h.length===5&&h.every(Number.isFinite)&&Math.abs(h[0])<=90&&Math.abs(h[1])<=180){
+    let name='Shared location';try{if(kv.n)name=decodeURIComponent(kv.n).slice(0,120)}catch{}
+    st.origin={lat:h[0],lon:h[1],name};$('q').value=name;if(name==='Shared location')nameSpot(h[0],h[1]);if(!map.hasLayer(pin))pin.addTo(map);
+    st.max=Math.min(240,Math.max(10,h[2]));st.changes=Math.min(6,Math.max(0,h[3]));st.walk=Math.min(25,Math.max(0,h[4]));
+    if(kv.m){const m=kv.m.split('.').filter(id=>MODE_GROUPS.some(g=>g.id===id));if(m.length)st.modes=new Set(m)}
+    if(kv.p!==undefined)st.types=new Set(kv.p.split('.').filter(id=>TYPES.some(t=>t.id===id)));
+    pin.setLatLng([h[0],h[1]]);map.setView([h[0],h[1]],11)}})();
 
 syncUI();
 if(st.origin)loadStops();else clearOrigin();
