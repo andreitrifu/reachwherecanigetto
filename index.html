@@ -6,32 +6,44 @@
 <title>Where can I get to? Public transport reach map</title>
 <meta name="description" content="See every place you can reach by public transport from any starting point, within your time limit. Official timetables, any city.">
 <!-- Link previews (WhatsApp, Facebook, Messenger, X, Slack, Discord…). Once the site is online, put its full address in front of
-     og-image.png in both image tags below, e.g. https://andreitrifu.github.io/reach/og-image.png: some apps ignore relative paths. -->
+     og-image.jpg in both image tags below, e.g. https://andreitrifu.github.io/reach/og-image.jpg: some apps ignore relative paths. -->
 <meta property="og:type" content="website">
 <meta property="og:title" content="Where can I get to?">
 <meta property="og:description" content="Every place you can reach by public transport, from any starting point.">
-<meta property="og:image" content="og-image.png">
+<meta property="og:image" content="og-image.jpg">
 <meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="A glowing map cloud of everywhere reachable by public transport around a starting pin">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:image" content="og-image.png">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&display=swap">
-<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<meta name="twitter:image" content="og-image.jpg">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="icon" href="favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="preload" href="fonts/inter-400.woff" as="font" type="font/woff" crossorigin>
+<!-- Map library: the copy in leaflet/ next to this page; if it's missing, Cloudflare's public copy (see README) -->
+<link rel="stylesheet" href="leaflet/leaflet.css" onerror="this.onerror=null;this.href='https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css'">
 <style>
 /* VOICE: calm, map-first tool, like a transit authority's network map.
    IDEA: a heat cloud of everywhere one ticket and a timer can take you.
    PICTURE: the map itself, with time bands glowing out from the origin.
-   COLOUR/TYPE: signal orange on paper white (ink-black at night); Figtree.
+   COLOUR/TYPE: signal orange on paper white (ink-black at night); Inter, served from fonts/.
    LAYOUT: control rail left, map right; stacked map-then-panel on phones. */
-:root{color-scheme:light dark;
-  --bg:light-dark(#ffffff,#111214);--panel:light-dark(#f6f5f2,#18191c);--ink:light-dark(#16171a,#ecebe7);
-  --mute:light-dark(#5d6066,#a3a5aa);--line:light-dark(#e2e0da,#2c2e33);--acc:#ff5a1f;--acc2:light-dark(#c73a0a,#ff8a5c);
-  --chip:light-dark(#ffffff,#222428)}
-:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+@font-face{font-family:Inter;font-style:normal;font-weight:400;font-display:swap;src:url(fonts/inter-400.woff) format('woff')}
+@font-face{font-family:Inter;font-style:normal;font-weight:500;font-display:swap;src:url(fonts/inter-500.woff) format('woff')}
+@font-face{font-family:Inter;font-style:normal;font-weight:600;font-display:swap;src:url(fonts/inter-600.woff) format('woff')}
+@font-face{font-family:Inter;font-style:normal;font-weight:700;font-display:swap;src:url(fonts/inter-700.woff) format('woff')}
+@font-face{font-family:Inter;font-style:normal;font-weight:800;font-display:swap;src:url(fonts/inter-800.woff) format('woff')}
+/* Plain colours for light and dark (no light-dark()/color-mix(), so browsers from before 2024 show them correctly too) */
+:root{color-scheme:light;
+  --bg:#ffffff;--panel:#f6f5f2;--ink:#16171a;--mute:#5d6066;--line:#e2e0da;--acc:#ff5a1f;--acc2:#c73a0a;--chip:#ffffff;
+  --bg92:rgba(255,255,255,.92);--acc8:rgba(255,90,31,.08);--acc12:rgba(255,90,31,.12);--acc14:rgba(255,90,31,.14);--acc55:rgba(255,90,31,.55);
+  --warnbg:rgba(242,183,5,.24);--warnbg2:rgba(242,183,5,.22)}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;
+  --bg:#111214;--panel:#18191c;--ink:#ecebe7;--mute:#a3a5aa;--line:#2c2e33;--acc2:#ff8a5c;--chip:#222428;--bg92:rgba(17,18,20,.92)}}
+:root[data-theme=dark]{color-scheme:dark;
+  --bg:#111214;--panel:#18191c;--ink:#ecebe7;--mute:#a3a5aa;--line:#2c2e33;--acc2:#ff8a5c;--chip:#222428;--bg92:rgba(17,18,20,.92)}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%}
-body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Figtree,system-ui,sans-serif;overflow:hidden}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Inter,system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;overflow:hidden}
 button,input,select{font:inherit;color:inherit}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
@@ -54,15 +66,17 @@ h1 b{color:var(--acc)}
 .search{position:relative}
 .search #q{padding-right:46px}
 .locbtn{position:absolute;right:4px;top:4px;width:36px;height:36px;border:0;border-radius:8px;background:none;color:var(--acc);cursor:pointer;display:grid;place-items:center}
-.locbtn:hover{background:color-mix(in srgb,var(--acc) 14%,transparent)}
+.locbtn:hover{background:var(--acc14)}
 .locbtn:disabled{opacity:.5;cursor:progress}
 .locbtn.busy svg{animation:locspin 1.2s linear infinite}
 @keyframes locspin{to{transform:rotate(360deg)}}
 .search input,.row input{width:100%;height:44px;border:1px solid var(--line);border-radius:10px;background:var(--chip);padding:0 12px;font-size:16px}
-input:focus-visible,button:focus-visible{outline:3px solid color-mix(in srgb,var(--acc) 55%,transparent);outline-offset:1px}
+input:focus-visible,button:focus-visible{outline:3px solid var(--acc55);outline-offset:1px}
+.dlab{margin-top:14px}
+.dlab output{color:var(--mute);font-weight:500}
 .sugg{position:absolute;left:0;right:0;top:48px;z-index:1000;background:var(--chip);border:1px solid var(--line);border-radius:10px;box-shadow:0 10px 30px #0003;overflow:hidden;display:none}
 .sugg button{display:block;width:100%;text-align:left;border:0;background:none;padding:10px 12px;cursor:pointer;min-height:44px}
-.sugg button:hover,.sugg button.on{background:color-mix(in srgb,var(--acc) 12%,transparent)}
+.sugg button:hover,.sugg button.on{background:var(--acc12)}
 .sugg small{color:var(--mute);display:block}
 .row{display:grid;grid-template-columns:1fr 1fr auto;gap:8px}
 .now{height:44px;padding:0 12px;border:1px solid var(--line);border-radius:10px;background:var(--chip);cursor:pointer;font-weight:600}
@@ -102,7 +116,7 @@ input[type=range]{width:100%;accent-color:var(--acc);height:28px}
 .stats span{color:var(--mute);font-size:13px}
 .list{list-style:none;margin:0;padding:0}
 .list li button{display:grid;grid-template-columns:1fr auto;gap:2px 10px;width:100%;text-align:left;border:0;border-bottom:1px solid var(--line);background:none;padding:9px 2px;cursor:pointer}
-.list li button:hover{background:color-mix(in srgb,var(--acc) 8%,transparent)}
+.list li button:hover{background:var(--acc8)}
 .list .n{font-weight:600}.list .t{font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap;color:var(--acc2)}
 .list .m{color:var(--mute);font-size:13px;grid-column:1/-1}
 .shead{margin:0;padding:8px 12px 2px;font-size:12px;font-weight:700;color:var(--mute);text-transform:uppercase;letter-spacing:.04em}
@@ -126,7 +140,9 @@ input[type=range]{width:100%;accent-color:var(--acc);height:28px}
 .rhead h2{font-size:20px;line-height:1.2;margin:0;flex:1}
 .rhead h2 small{display:block;font-size:13px;color:var(--mute);font-weight:500;margin-top:2px}
 .x{width:36px;height:36px;border:1px solid var(--line);border-radius:10px;background:var(--chip);cursor:pointer;font-size:18px;line-height:1;flex:none}
-.opts{display:flex;gap:6px;overflow-x:auto;padding:10px 0 4px;scroll-snap-type:x mandatory}
+.revbtn{margin:8px 0 0;border:1px solid var(--line);border-radius:999px;background:var(--chip);color:var(--ink);font:inherit;font-size:13px;font-weight:600;padding:7px 12px;cursor:pointer;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.revbtn:hover{border-color:var(--ink)}
+.opts{position:relative;display:flex;gap:6px;overflow-x:auto;padding:10px 0 4px;scroll-snap-type:x mandatory}
 .opts button{flex:none;scroll-snap-align:start;border:1px solid var(--line);background:var(--chip);border-radius:10px;padding:6px 10px;cursor:pointer;text-align:left;min-height:44px;font-size:13px;line-height:1.3}
 .opts button b{font-size:15px;font-variant-numeric:tabular-nums;white-space:nowrap}
 .opts button.on{border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}
@@ -143,14 +159,14 @@ input[type=range]{width:100%;accent-color:var(--acc);height:28px}
 .badge i{font-style:normal;border-radius:6px;padding:1px 8px;min-width:28px;text-align:center;background:var(--lc);color:var(--lt,#fff)}
 .late{color:#d4380d;font-weight:700}.ok{color:#2b8a3e;font-weight:600}
 .leg details{font-size:13px;color:var(--mute);margin-top:2px}.leg details ol{margin:4px 0 0;padding-left:18px}
-.alert{font-size:13px;background:color-mix(in srgb,#f2b705 22%,transparent);border-radius:8px;padding:4px 8px;margin-top:4px}
+.alert{font-size:13px;background:var(--warnbg2);border-radius:8px;padding:4px 8px;margin-top:4px}
 .fare{margin:8px 0 2px;font-size:14px}.fare small{display:block;color:var(--mute);font-size:12px;margin-top:2px}
 .export{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:8px 0 2px;font-size:13px;color:var(--mute)}
 .export a,.export button{display:inline-flex;align-items:center;min-height:36px;padding:0 10px;border:1px solid var(--line);border-radius:8px;background:var(--chip);color:var(--ink);text-decoration:none;font-weight:600;font-size:13px;cursor:pointer}
 .export a:hover,.export button:hover{border-color:var(--ink)}
 .go{margin-top:6px;border:0;background:var(--acc);color:#fff;border-radius:8px;padding:6px 12px;font-weight:700;cursor:pointer;min-height:34px}
 .foot a{color:inherit}
-.warn{background:color-mix(in srgb,#f2b705 24%,transparent);border-radius:10px;padding:8px 10px;font-size:13px;margin:8px 0 0;line-height:1.45}
+.warn{background:var(--warnbg);border-radius:10px;padding:8px 10px;font-size:13px;margin:8px 0 0;line-height:1.45}
 </style>
 <div class="app">
 <aside class="rail">
@@ -168,6 +184,11 @@ input[type=range]{width:100%;accent-color:var(--acc);height:28px}
         <div class="sugg" id="sugg" role="listbox"></div>
       </div>
       <p class="hint" id="qhint">Drag the pin to fine-tune, or clear this box and click the map to start anywhere.</p>
+      <div class="lab dlab"><label for="dq">Going to</label><output>optional</output></div>
+      <div class="search" id="dsearch">
+        <input id="dq" type="search" autocomplete="off" placeholder="Type a destination for directions">
+        <div class="sugg" id="dsugg" role="listbox"></div>
+      </div>
     </div>
     <div class="sec">
       <div class="lab"><span>Departure</span><output id="tzl"></output></div>
@@ -225,6 +246,7 @@ input[type=range]{width:100%;accent-color:var(--acc);height:28px}
         <li><b>Photon</b> by komoot (address search): what you type, and the spot you click or drag the pin to, so it can name it.</li>
         <li><b>OpenStreetMap Overpass servers</b> (places to visit): the map areas being searched.</li>
         <li><b>Esri</b> (map and satellite images): the map area you're looking at.</li>
+        <li id="cdnnote" hidden><b>Cloudflare cdnjs</b> (the map software, only on this copy of the site): a plain download, nothing about your search.</li>
       </ul>
       <p>Like any website, these services see your IP address. <b>Your location</b> is only read when you press the location button, after your browser asks you. It's then used as a starting point like any other.</p>
       <p>Your settings, last starting point and already-loaded places are saved in this browser only (local storage), never on a server. <button type="button" class="retry" id="wipe">Delete saved data</button></p>
@@ -235,8 +257,8 @@ input[type=range]{width:100%;accent-color:var(--acc);height:28px}
 
 <style>
 .mapw{position:relative}
-#map{position:absolute;inset:0;background:var(--bg)}
-.legend{position:absolute;right:12px;bottom:24px;z-index:500;background:color-mix(in srgb,var(--bg) 92%,transparent);border:1px solid var(--line);border-radius:12px;padding:10px 12px;font-size:13px;box-shadow:0 6px 20px #0002;backdrop-filter:blur(6px)}
+#map{position:absolute;top:0;right:0;bottom:0;left:0;background:var(--bg)}
+.legend{position:absolute;right:12px;bottom:24px;z-index:500;background:var(--bg92);border:1px solid var(--line);border-radius:12px;padding:10px 12px;font-size:13px;box-shadow:0 6px 20px #0002;backdrop-filter:blur(6px)}
 .legend .bar{display:flex;height:10px;border-radius:5px;overflow:hidden;width:200px;margin:6px 0 3px}
 .legend .bar i{flex:1}
 .legend .ticks{display:flex;justify-content:space-between;color:var(--mute);font-variant-numeric:tabular-nums}
@@ -281,7 +303,8 @@ input[type=range]{width:100%;accent-color:var(--acc);height:28px}
 </main>
 </div>
 
-<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="leaflet/leaflet.js"></script>
+<script>if(!window.L){window.leafletFromCdn=true;document.write('<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"><\/script>')}</script>
 <script>
 {
 const API='https://api.transitous.org/api/v1/one-to-all';
@@ -462,7 +485,7 @@ const MODE_GROUPS=[ // in pairs for the two-column list: longer names on the lef
   {id:'cable',label:'Cable car & funicular',m:['FUNICULAR','AERIAL_LIFT','AREAL_LIFT','CABLE_CAR']},
   {id:'ferry',label:'Ferry',m:['FERRY']},
   {id:'other',label:'Other',m:['AIRPLANE','OTHER']}];
-let modeTimer;
+let modeTimer,modeRoute;
 const allModes=()=>st.modes.size===MODE_GROUPS.length;
 const modesParam=()=>allModes()?'':'&transitModes='+MODE_GROUPS.filter(g=>st.modes.has(g.id)).flatMap(g=>g.m).join(',');
 $('modes').innerHTML=MODE_GROUPS.map(g=>`<label><input type="checkbox" data-g="${g.id}">${g.label}</label>`).join('');
@@ -472,7 +495,8 @@ $('modes').addEventListener('change',e=>{const g=e.target.dataset.g;if(!g)return
   if(!e.target.checked){if(st.modes.size===1){e.target.checked=true;return}st.modes.delete(g)}else st.modes.add(g); // keep at least one
   modesChanged()});
 function modesChanged(){
-  store.set('modes',[...st.modes]);syncUI();closeRoute();
+  store.set('modes',[...st.modes]);syncUI();const keep=rt?.dest,kr=rt?.rev;closeRoute();
+  clearTimeout(modeRoute);if(keep)modeRoute=setTimeout(()=>showRoute(keep,kr),800); // same destination, new transport types
   clearTimeout(modeTimer);modeTimer=setTimeout(loadStops,800)} // toggling several types in a row makes one search
 const fmtMin=m=>m<60?m+' min':Math.floor(m/60)+' h'+(m%60?' '+m%60+' min':'');
 
@@ -822,26 +846,50 @@ $('q').addEventListener('keydown',e=>{
   else if(e.key==='Enter'){e.preventDefault();if(sugg.length)choose(sugg[Math.max(0,sIdx)])}
   else if(e.key==='Escape'){e.preventDefault();hideSugg()} // keep the text: browsers clear search boxes on Esc
 });
-document.addEventListener('click',e=>{if(!e.target.closest('.search'))hideSugg()});
+document.addEventListener('click',e=>{if(!e.target.closest('.search')||e.target.closest('#dsearch'))hideSugg()});
+// address lookup shared by the start and destination boxes; results near `near` (or the map view) come first
+async function photonFind(q,signal,near){
+  const c=near?{lat:near.lat,lng:near.lon}:map.getCenter(),z=near?12:map.getZoom();
+  const bias=z>=6?`&lat=${c.lat.toFixed(4)}&lon=${c.lng.toFixed(4)}&zoom=${Math.min(14,z)}&location_bias_scale=0.3`:'';
+  const r=await fetchT(`https://photon.komoot.io/api/?q=${encodeURIComponent(q)}&limit=8&lang=en${bias}`,12000,signal);if(!r.ok)throw new Error('status '+r.status);const j=await r.json();
+  const num=(q.match(/(?:^|[\s,])(\d+[a-z]?)(?=[\s,]|$)/i)||[])[1],seen=new Set();
+  const hasNum=num&&j.features.some(f=>(f.properties.housenumber||'').toLowerCase()===num.toLowerCase());
+  const out=[];
+  for(const f of j.features){const p=f.properties,addr=fmtAddr(p);
+    const name=addr||p.name||p.street||q,place=p.type==='city'||p.type==='county'||p.type==='state'||p.type==='country'?'':p.city||p.district||p.county||'';
+    const sub=[p.housenumber||p.type==='street'?p.postcode:'',place!==name&&place,p.type==='city'&&p.state,p.country].filter(Boolean).join(', ');
+    const k=name+'|'+sub;if(seen.has(k))continue;seen.add(k);
+    const note=num&&!hasNum&&p.type==='street'?`No. ${num} isn't on the map; this uses the street`:'';
+    out.push({name,sub,note,lat:f.geometry.coordinates[1],lon:f.geometry.coordinates[0],zoom:p.housenumber?16:p.type==='street'?15:p.type==='city'?11:13});
+    if(out.length===6)break}
+  return out}
 async function search(){
   const q=$('q').value.trim();if(q.length<2){hideSugg();return}
   if(sCtrl)sCtrl.abort();sCtrl=new AbortController();
-  // results near the part of the map you're looking at come first, so "Via Roma 5" finds the local one
-  const c=map.getCenter(),bias=map.getZoom()>=6?`&lat=${c.lat.toFixed(4)}&lon=${c.lng.toFixed(4)}&zoom=${Math.min(14,map.getZoom())}&location_bias_scale=0.3`:'';
-  try{const r=await fetchT(`https://photon.komoot.io/api/?q=${encodeURIComponent(q)}&limit=8&lang=en${bias}`,12000,sCtrl.signal);if(!r.ok)throw new Error('status '+r.status);const j=await r.json();
-    const num=(q.match(/(?:^|[\s,])(\d+[a-z]?)(?=[\s,]|$)/i)||[])[1],seen=new Set();
-    const hasNum=num&&j.features.some(f=>(f.properties.housenumber||'').toLowerCase()===num.toLowerCase());
-    sugg=[];
-    for(const f of j.features){const p=f.properties,addr=fmtAddr(p);
-      const name=addr||p.name||p.street||q,place=p.type==='city'||p.type==='county'||p.type==='state'||p.type==='country'?'':p.city||p.district||p.county||'';
-      const sub=[p.housenumber||p.type==='street'?p.postcode:'',place!==name&&place,p.type==='city'&&p.state,p.country].filter(Boolean).join(', ');
-      const k=name+'|'+sub;if(seen.has(k))continue;seen.add(k);
-      const note=num&&!hasNum&&p.type==='street'?`No. ${num} isn't on the map; this starts on the street`:'';
-      sugg.push({name,sub,note,lat:f.geometry.coordinates[1],lon:f.geometry.coordinates[0],zoom:p.housenumber?16:p.type==='street'?15:p.type==='city'?11:13});
-      if(sugg.length===6)break}
-    sIdx=-1;renderSugg()}catch(e){if(e.name==='AbortError')return;sugg=[];
+  try{sugg=await photonFind(q,sCtrl.signal);sIdx=-1;renderSugg()}catch(e){if(e.name==='AbortError')return;sugg=[];
     $('sugg').innerHTML=`<p class="serr">${esc(whyFailed(e,null,'Address search (Photon)'))}. Keep typing to try again, or click the map to start anywhere.</p>`;$('sugg').style.display='block'}
 }
+/* ---------- destination box: same search, then directions ---------- */
+let dTimer,dCtrl,dsugg=[],dIdx=-1;
+const dList=$('dsugg'),hideD=()=>dList.style.display='none';
+function renderD(){dList.style.display=dsugg.length?'block':'none';
+  dList.innerHTML=dsugg.map((s,i)=>`<button type="button" role="option" data-i="${i}" class="${i===dIdx?'on':''}">${esc(s.name)}<small>${esc(s.sub)}${s.note?`<br><i>${esc(s.note)}</i>`:''}</small></button>`).join('')}
+const dMsg=t=>{dsugg=[];dList.innerHTML=`<p class="serr">${t}</p>`;dList.style.display='block'};
+async function dSearch(){
+  const q=$('dq').value.trim();if(q.length<2){hideD();return}
+  if(!st.origin){dMsg('Choose a starting point first: search above, or click the map.');return}
+  if(dCtrl)dCtrl.abort();dCtrl=new AbortController();
+  try{dsugg=await photonFind(q,dCtrl.signal,st.origin);dIdx=-1;if(dsugg.length)renderD();else dMsg('No place found with that name. Try adding the city.')}
+  catch(e){if(e.name==='AbortError')return;dMsg(esc(whyFailed(e,null,'Address search (Photon)'))+'. Keep typing to try again.')}
+}
+function chooseDest(d){hideD();$('dq').value=d.name;showRoute({lat:d.lat,lon:d.lon,name:d.name})}
+$('dq').addEventListener('input',()=>{clearTimeout(dTimer);if(!$('dq').value.trim()){hideD();if(rt)closeRoute();return}dTimer=setTimeout(dSearch,250)});
+$('dq').addEventListener('keydown',e=>{
+  if((e.key==='ArrowDown'||e.key==='ArrowUp')&&dsugg.length){e.preventDefault();dIdx=(dIdx+(e.key==='ArrowDown'?1:-1)+dsugg.length)%dsugg.length;renderD()}
+  else if(e.key==='Enter'){e.preventDefault();if(dsugg.length)chooseDest(dsugg[Math.max(0,dIdx)])}
+  else if(e.key==='Escape'){e.preventDefault();hideD()}});
+dList.addEventListener('click',e=>{const b=e.target.closest('button');if(b)chooseDest(dsugg[+b.dataset.i])});
+document.addEventListener('click',e=>{if(!e.target.closest('#dsearch'))hideD()});
 const NUM_FIRST=new Set(['US','GB','IE','CA','AU','NZ','FR','ZA','LU','IL','PH','SG','MY','IN','HK']);
 function fmtAddr(p){ // "Via Gabriele Camozzi 14", "10 Downing Street"
   if(!p.housenumber||!p.street)return '';
@@ -858,7 +906,8 @@ function setOrigin(o,recenter){
   st.origin={lat:+o.lat,lon:+o.lon,name:o.name};store.set('origin',st.origin);
   pin.setLatLng([o.lat,o.lon]);if(!map.hasLayer(pin))pin.addTo(map);
   if(recenter)map.setView([o.lat,o.lon],typeof recenter==='number'?recenter:11);
-  placing(false);closeRoute();st.fetched=null;loadStops();
+  placing(false);const keep=rt?.dest,kr=rt?.rev;closeRoute();st.fetched=null;loadStops();
+  if(keep)showRoute(keep,kr); // directions to the same destination from the new start
 }
 function placing(on){$('map').classList.toggle('placing',on);$('pick').hidden=!on}
 function clearOrigin(){ // empty search box = no starting point; the next map click sets one
@@ -904,6 +953,7 @@ const DONATE_URL='https://ko-fi.com/andreitrifu';
 if(DONATE_URL){$('donate').querySelector('a').href=DONATE_URL;$('donate').hidden=false}
 $('wipe').onclick=()=>{try{for(const k of Object.keys(localStorage))if(k.startsWith('reach.'))localStorage.removeItem(k)}catch{}
   $('wipe').replaceWith(Object.assign(document.createElement('b'),{textContent:'Deleted. Reloading the page will start fresh.'}))};
+if(window.leafletFromCdn)$('cdnnote').hidden=false; // the local copy of the map library was missing
 let nameCtrl;
 async function nameSpot(lat,lon){ // put a readable name for a clicked or dragged spot in the search box
   if(nameCtrl)nameCtrl.abort();nameCtrl=new AbortController();
@@ -933,33 +983,53 @@ const towards=l=>{const h=l.headsign||'',end=l.tripTo?.name||''; // operators so
   return (!h||(/^[A-Z0-9]{2,5}$/.test(h)&&end))?(end||h||'—'):h};
 function delay(sched,real){if(!sched||!real)return '';const d=Math.round((new Date(real)-new Date(sched))/60000);return d>0?` <span class="late">+${d} min</span>`:''}
 const planCache=new Map();
-async function showRoute(dest){
+async function showRoute(dest,rev=false){
   if(!st.origin)return;
-  map.closePopup();rt={dest,its:[],sel:0};
+  const start={lat:st.origin.lat,lon:st.origin.lon,name:/^(Selected point|Shared location)$/.test(st.origin.name||'')?'the starting point':st.origin.name||'the starting point'};
+  const from=rev?dest:start,to=rev?start:dest;
+  $('dq').value=dest.name||'';hideD();
+  map.closePopup();rt={dest,rev,from,to,its:[],sel:0};
   const box=$('route');box.hidden=false;
-  box.innerHTML=`<div class="rhead"><h2>Directions to ${esc(dest.name)}<small>Finding connections…</small></h2><button type="button" class="x" id="rclose" aria-label="Close directions">×</button></div>`;
+  box.innerHTML=`<div class="rhead"><h2>${rev?'Back to':'Directions to'} ${esc(to.name)}<small>From ${esc(from.name)} · finding connections…</small></h2><button type="button" class="x" id="rclose" aria-label="Close directions">×</button></div>`;
   $('rail').scrollTop=0;if(innerWidth<=760)box.scrollIntoView({behavior:'smooth'});
   const time=depNow?opened.toISOString():zonedISO($('dd').value,$('dt').value,st.tz);
-  const base=`https://api.transitous.org/api/v1/plan?fromPlace=${st.origin.lat.toFixed(6)},${st.origin.lon.toFixed(6)}&toPlace=${(+dest.lat).toFixed(6)},${(+dest.lon).toFixed(6)}&time=${encodeURIComponent(time)}${st.changes<6?'&maxTransfers='+(st.changes+1):''}${modesParam()}`; // the planner's maxTransfers counts rides (changes + 1), unlike one-to-all
-  let lastRes=null;const plan=async extra=>{const u=base+extra;if(planCache.has(u))return planCache.get(u);
-    const r=lastRes=await fetchT(u,45000);if(!r.ok)throw new Error('status '+r.status);lastRes=null;const its=(await r.json()).itineraries||[];
-    planCache.set(u,its);if(planCache.size>30)planCache.delete(planCache.keys().next().value);return its};
+  const base=`https://api.transitous.org/api/v1/plan?fromPlace=${(+from.lat).toFixed(6)},${(+from.lon).toFixed(6)}&toPlace=${(+to.lat).toFixed(6)},${(+to.lon).toFixed(6)}&time=${encodeURIComponent(time)}${st.changes<6?'&maxTransfers='+(st.changes+1):''}${modesParam()}`; // the planner's maxTransfers counts rides (changes + 1), unlike one-to-all
+  // The planner answers transit trips in "itineraries" and walking the whole way in "direct": keep both.
+  let lastRes=null,walk=null;const plan=async extra=>{const u=base+extra;let c=planCache.get(u);
+    if(!c){const r=lastRes=await fetchT(u,45000);if(!r.ok)throw new Error('status '+r.status);lastRes=null;const j=await r.json();
+      c={its:j.itineraries||[],direct:(j.direct||[]).filter(d=>d.legs?.length&&d.legs.every(l=>l.mode==='WALK'))};
+      planCache.set(u,c);if(planCache.size>30)planCache.delete(planCache.keys().next().value)}
+    if(!walk&&c.direct.length)walk={...c.direct[0],transfers:0};
+    return c.its};
   try{
     // 1) planner defaults: shortest walks when a stop is close enough (its own walking limit is ~15 min)
     let its=await plan('');if(rt?.dest!==dest)return;
     // 2) nothing found: the destination (or start) is farther from a stop than that, so allow a longer walk at both ends.
     //    Street paths are longer than the straight-line estimate used for the reach map, hence the margin.
-    if(!its.length){
+    //    (Not needed when walking the whole way is possible: that's then the answer.)
+    if(!its.length&&!walk){
       const sec=Math.min(3600,Math.max(1800,st.walk*2*60));
       box.querySelector('small').textContent='Looking for routes with a longer walk…';
-      its=await plan(`&maxPreTransitTime=${sec}&maxPostTransitTime=${sec}`);if(rt?.dest!==dest)return;
+      its=await plan(`&maxPreTransitTime=${sec}&maxPostTransitTime=${sec}&maxDirectTime=3600`);if(rt?.dest!==dest)return;
     }
+    // 3) still nothing within the changes limit: look for any connection, and say it needs more changes
+    if(!its.length&&!walk&&st.changes<6){
+      box.querySelector('small').textContent='Looking for routes with more changes…';
+      const sec=Math.min(3600,Math.max(1800,st.walk*2*60));
+      const r=await fetchT(base.replace(/&maxTransfers=\d+/,'')+`&maxPreTransitTime=${sec}&maxPostTransitTime=${sec}`,45000);if(rt?.dest!==dest)return;
+      if(r.ok)its=(await r.json()).itineraries||[];
+    }
+    // walking the whole way: first if it's at least as quick as any transit trip, otherwise last
+    if(walk){const best=its.length?Math.min(...its.map(x=>x.duration)):Infinity;its=walk.duration<=best?[walk,...its]:[...its.slice(0,5),walk]}
     rt.its=its.slice(0,6);
-    if(!rt.its.length){box.querySelector('small').textContent='No connection found for this departure time, even allowing a longer walk. Try a later time or allow more changes.';return}
+    if(!rt.its.length){const km=dist(st.origin,dest)/1000;
+      box.querySelector('small').textContent=km>300
+        ?`No public transport connection found. ${to.name} is about ${Math.round(km)} km away: Transitous may not have timetables for a trip that long, or there's none at this time.`
+        :'No connection found for this departure time, even allowing a longer walk and more changes. Try another time.';return}
     renderRoute();
   }catch(e){if(rt?.dest!==dest)return;
     box.querySelector('small').innerHTML=`<span class="err">${esc(whyFailed(e,lastRes,'The journey planner (Transitous)'))}.</span> <button type="button" class="retry" id="rretry">Try again</button>`;
-    $('rretry').onclick=()=>showRoute(dest)}
+    $('rretry').onclick=()=>showRoute(dest,rev)}
 }
 /* ---------- fares ---------- */
 // Transitous has no prices, so the site shows no fare of its own: only the operator's fare page when the data links one.
@@ -974,7 +1044,13 @@ function renderRoute(){
   const it=rt.its[rt.sel],dest=rt.dest,legs=it.legs,hhmm=HHMM;
   const walkMin=legs.filter(l=>l.mode==='WALK').reduce((a,l)=>a+l.duration,0);
   const opt=(x,i)=>`<button type="button" data-o="${i}" class="${i===rt.sel?'on':''}" aria-pressed="${i===rt.sel}"><b>${HHMM(x.startTime)} → ${HHMM(x.endTime)}</b><br>${esc(lineList(x))}<br>${fmtMin(mins(x.duration))} · ${changesTxt(x.transfers)}</button>`;
-  let html=`<div class="rhead"><h2>Directions to ${esc(dest.name)}<small>${fmtMin(mins(it.duration))} · ${changesTxt(it.transfers)} · ${fmtMin(mins(walkMin))} walking</small></h2><button type="button" class="x" id="rclose" aria-label="Close directions">×</button></div>`;
+  let html=`<div class="rhead"><h2>${rt.rev?'Back to':'Directions to'} ${esc(rt.to.name)}<small>From ${esc(rt.from.name)}<br>${fmtMin(mins(it.duration))} · ${changesTxt(it.transfers)} · ${fmtMin(mins(walkMin))} walking</small></h2><button type="button" class="x" id="rclose" aria-label="Close directions">×</button></div>
+    <button type="button" class="revbtn" id="rrev" title="Swap start and destination">⇄ ${rt.rev?'Directions to '+esc(rt.from.name):'Return trip from '+esc(rt.to.name)}</button>`;
+  // the best option can be beyond the chosen limits: say so instead of hiding it
+  const over=[];
+  if(mins(it.duration)>st.max)over.push(`it takes ${fmtMin(mins(it.duration))}, more than your ${fmtMin(st.max)} limit`);
+  if(it.transfers>st.changes)over.push(`it needs ${changesTxt(it.transfers)}, more than your limit of ${st.changes}`);
+  if(over.length)html+=`<p class="warn"><b>${rt.its.every(x=>mins(x.duration)>st.max)?'Too far for your trip limits.':'Beyond your limits.'}</b> This is the ${rt.sel?'chosen':'quickest'} option, but ${over.join(', and ')}.</p>`;
   html+=fareHTML(it);
   if(rt.its.length>1) html+=`<div class="opts" role="group" aria-label="Departure options">${rt.its.map(opt).join('')}</div>`;
   html+=`<div class="export"><span>Open in</span>${exportLinks(it).map(([k,u])=>`<a href="${esc(u)}" target="_blank" rel="noopener">${k}</a>`).join('')}<button type="button" id="rcopy">Copy steps</button></div>`;
@@ -1001,27 +1077,35 @@ function renderRoute(){
     </li>
     <li class="leg" data-l="${i}" style="--lc:${col}"><span class="tm">${hhmm(l.endTime)}${delay(l.to.scheduledArrival,l.to.arrival)}</span><span class="st">Get off at ${esc(l.to.name)}</span></li>`;
   });
-  html+=`<li class="leg walk"><span class="tm">${hhmm(it.endTime)}</span><span class="st">Arrive at ${esc(dest.name)}</span></li></ol>
+  html+=`<li class="leg walk"><span class="tm">${hhmm(it.endTime)}</span><span class="st">Arrive at ${esc(rt.to.name)}</span></li></ol>
     <p class="hint">Times are local to ${esc(st.tz.replace(/_/g,' '))}; delays shown where the operator shares live data.</p>`;
+  // keep the options strip (and the panel) where they were scrolled to; the whole box is redrawn
+  const oldOpts=$('route').querySelector('.opts'),keepX=oldOpts?oldOpts.scrollLeft:null,rail=$('rail'),keepY=rail.scrollTop;
   $('route').innerHTML=html;
+  const opts=$('route').querySelector('.opts');
+  if(opts){if(keepX!==null)opts.scrollLeft=keepX;
+    const b=opts.querySelector('.on'); // nudge just enough to show the picked option fully, if it's cut off
+    if(b){const l=b.offsetLeft,r=l+b.offsetWidth;
+      if(l<opts.scrollLeft)opts.scrollLeft=l-6;else if(r>opts.scrollLeft+opts.clientWidth)opts.scrollLeft=r-opts.clientWidth+6}}
+  rail.scrollTop=keepY;
   drawRoute(it);
 }
 function exportLinks(it){ // Google Maps plans its own trip between the same two points
-  const a=st.origin,b=rt.dest,f=v=>(+v).toFixed(6),from=f(a.lat)+','+f(a.lon),to=f(b.lat)+','+f(b.lon),q=encodeURIComponent;
+  const a=rt.from,b=rt.to,f=v=>(+v).toFixed(6),from=f(a.lat)+','+f(a.lon),to=f(b.lat)+','+f(b.lon),q=encodeURIComponent;
   return [
-    ['Google Maps',`https://www.google.com/maps/dir/?api=1&origin=${q(from)}&destination=${q(to)}&travelmode=transit`], // coordinates only, never names
+    ['Google Maps',`https://www.google.com/maps/dir/?api=1&origin=${q(from)}&destination=${q(to)}&travelmode=${it.legs.every(l=>l.mode==='WALK')?'walking':'transit'}`], // coordinates only, never names
   ];
 }
 function stepsText(it){
   const hhmm=HHMM;
-  const out=[`Directions to ${rt.dest.name}: ${hhmm(it.startTime)} → ${hhmm(it.endTime)} (${fmtMin(mins(it.duration))}, ${changesTxt(it.transfers)})`],legs=it.legs;
+  const out=[`${rt.rev?'Back to':'Directions to'} ${rt.to.name} from ${rt.from.name}: ${hhmm(it.startTime)} → ${hhmm(it.endTime)} (${fmtMin(mins(it.duration))}, ${changesTxt(it.transfers)})`],legs=it.legs;
   legs.forEach((l,i)=>{const last=i===legs.length-1;
-    if(l.mode==='WALK'){if(l.duration<60&&!last&&i>0)return;out.push(`${hhmm(l.startTime)}  Walk ${fmtMin(mins(l.duration))} (${Math.round(l.distance||0)} m) to ${last?rt.dest.name:l.to.name}`);return}
+    if(l.mode==='WALK'){if(l.duration<60&&!last&&i>0)return;out.push(`${hhmm(l.startTime)}  Walk ${fmtMin(mins(l.duration))} (${Math.round(l.distance||0)} m) to ${last?rt.to.name:l.to.name}`);return}
     const line=l.routeShortName||l.displayName||'',n=(l.intermediateStops||[]).length+1;
     out.push(`${hhmm(l.startTime)}  ${MODES[l.mode]||nice(l.mode.toLowerCase())}${line?' '+line:''} from ${l.from.name}${l.from.track?', platform '+l.from.track:''}, towards ${towards(l)} (${n} stop${n>1?'s':''})`);
     out.push(`${hhmm(l.endTime)}  Get off at ${l.to.name}`);
   });
-  out.push(`${hhmm(it.endTime)}  Arrive at ${rt.dest.name}`);
+  out.push(`${hhmm(it.endTime)}  Arrive at ${rt.to.name}`);
   return out.join('\n');
 }
 async function copySteps(btn){
@@ -1041,13 +1125,15 @@ function drawRoute(it){
       L.polyline(pts,{pane:'routes',color:legCol(l),weight:5,interactive:false}).addTo(routeLayer);
       for(const p of [pts[0],pts[pts.length-1]]) L.circleMarker(p,{pane:'routes',radius:5,color:legCol(l),weight:3,fillColor:'#fff',fillOpacity:1,interactive:false}).addTo(routeLayer)}
   }
-  L.circleMarker([rt.dest.lat,rt.dest.lon],{pane:'routes',radius:8,color:'#fff',weight:3,fillColor:'#16171a',fillOpacity:1,interactive:false}).addTo(routeLayer);
+  if(rt.rev)L.circleMarker([rt.from.lat,rt.from.lon],{pane:'routes',radius:6,color:'#fff',weight:3,fillColor:'#ff5a1f',fillOpacity:1,interactive:false}).addTo(routeLayer); // where the return trip starts
+  L.circleMarker([rt.to.lat,rt.to.lon],{pane:'routes',radius:8,color:'#fff',weight:3,fillColor:'#16171a',fillOpacity:1,interactive:false}).addTo(routeLayer);
   if(all.length) map.fitBounds(L.latLngBounds(all).pad(0.12),{maxZoom:15,paddingTopLeft:[0,40]});
 }
 function closeRoute(){rt=null;routeLayer.clearLayers();const b=$('route');if(b){b.hidden=true;b.innerHTML=''}}
 document.addEventListener('click',e=>{const b=e.target.closest('.go');if(b)showRoute({lat:+b.dataset.lat,lon:+b.dataset.lon,name:b.dataset.name})});
 $('route').addEventListener('click',e=>{
-  if(e.target.closest('#rclose')){closeRoute();return}
+  if(e.target.closest('#rclose')){closeRoute();$('dq').value='';return}
+  if(e.target.closest('#rrev')){showRoute(rt.dest,!rt.rev);return}
   if(e.target.closest('#rcopy')){copySteps(e.target.closest('#rcopy'));return}
   const o=e.target.closest('[data-o]');if(o){rt.sel=+o.dataset.o;renderRoute();return}
   const lg=e.target.closest('.leg[data-l]');if(lg&&rt&&!e.target.closest('summary,details')){
@@ -1065,9 +1151,10 @@ $('ch').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)re
 $('types').addEventListener('change',e=>{const t=e.target.dataset.t;if(!t)return;e.target.checked?st.types.add(t):st.types.delete(t);store.set('types',[...st.types]);syncUI();loadPois()});
 $('typesdd').querySelector('.ddall').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
   st.types=new Set(b.dataset.all?TYPES.map(t=>t.id):[]);store.set('types',[...st.types]);syncUI();loadPois()});
-for(const id of ['dd','dt']) $(id).addEventListener('change',()=>{depNow=false;fillNowBtn();st.fetched=null;loadStops()});
+for(const id of ['dd','dt']) $(id).addEventListener('change',()=>{depNow=false;fillNowBtn();st.fetched=null;loadStops();rerouteForTime()});
 function fillNowBtn(){$('now').classList.toggle('on',depNow);$('now').setAttribute('aria-pressed',depNow)}
-$('now').addEventListener('click',()=>{opened=new Date();depNow=true;fillNow();st.fetched=null;loadStops()});
+$('now').addEventListener('click',()=>{opened=new Date();depNow=true;fillNow();st.fetched=null;loadStops();rerouteForTime()});
+function rerouteForTime(){if(rt?.dest)showRoute(rt.dest,rt.rev)} // open directions follow the new departure time
 
 /* shareable link: #lat,lon,max,changes,walk */
 // shareable link: #lat,lon,max,changes,walk[,m=rail.metro][,p=museum.park][,n=Name]
