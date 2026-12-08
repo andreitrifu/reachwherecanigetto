@@ -19,16 +19,3 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
-
--------------------------------------------------------------------------------
-
-Third-party parts included with this site keep their own licences:
-
-- Inter font (fonts/): SIL Open Font License 1.1, see fonts/LICENSE-Inter.txt
-- Leaflet map library (leaflet/): BSD 2-Clause License, notice at the top of
-  leaflet/leaflet.js
-
-Data shown by the site is not covered by this licence: timetables come from
-Transitous and its sources (https://transitous.org/sources/), map data
-© OpenStreetMap contributors (ODbL), basemap and imagery © Esri and its data
-providers.

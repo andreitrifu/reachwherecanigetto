@@ -1,0 +1,13 @@
+Where can I get to? — https://andreitrifu.github.io/reachwherecanigetto/
+The site's own code is under the MIT License (see LICENSE).
+
+Third-party parts included with this site keep their own licences:
+
+- Inter font (fonts/): SIL Open Font License 1.1, see fonts/LICENSE-Inter.txt
+- Leaflet map library (leaflet/): BSD 2-Clause License, notice at the top of
+  leaflet/leaflet.js
+
+Data shown by the site is not covered by these licences: timetables come from
+Transitous and its sources (https://transitous.org/sources/), map data
+© OpenStreetMap contributors (ODbL), basemap and imagery © Esri and its data
+providers.

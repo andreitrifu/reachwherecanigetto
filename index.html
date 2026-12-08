@@ -5,16 +5,18 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Where can I get to? Public transport reach map</title>
 <meta name="description" content="See every place you can reach by public transport from any starting point, within your time limit. Official timetables, any city.">
-<!-- Link previews (WhatsApp, Facebook, Messenger, X, Slack, Discord…). Once the site is online, put its full address in front of
-     og-image.jpg in both image tags below, e.g. https://andreitrifu.github.io/reach/og-image.jpg: some apps ignore relative paths. -->
+<!-- Link previews (WhatsApp, Facebook, Messenger, X, Slack, Discord…): full addresses, as some apps ignore relative paths -->
+<link rel="canonical" href="https://andreitrifu.github.io/reachwherecanigetto/">
+<meta property="og:url" content="https://andreitrifu.github.io/reachwherecanigetto/">
 <meta property="og:type" content="website">
+<meta property="og:site_name" content="Where can I get to?">
 <meta property="og:title" content="Where can I get to?">
 <meta property="og:description" content="Every place you can reach by public transport, from any starting point.">
-<meta property="og:image" content="og-image.jpg">
+<meta property="og:image" content="https://andreitrifu.github.io/reachwherecanigetto/og-image.jpg">
 <meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="A glowing map cloud of everywhere reachable by public transport around a starting pin">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:image" content="og-image.jpg">
+<meta name="twitter:image" content="https://andreitrifu.github.io/reachwherecanigetto/og-image.jpg">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="icon" href="favicon-32.png" sizes="32x32" type="image/png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -233,7 +235,7 @@ input[type=range]{width:100%;accent-color:var(--acc);height:28px}
       <ul class="list" id="list"></ul>
     </div>
   </div>
-  <div class="foot">Routing <a href="https://transitous.org" target="_blank" rel="noopener">Transitous</a> (<a href="https://transitous.org/sources/" target="_blank" rel="noopener">timetable sources</a>) · places &amp; map © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors · search <a href="https://photon.komoot.io" target="_blank" rel="noopener">Photon</a> · basemap © Esri
+  <div class="foot">Routing <a href="https://transitous.org" target="_blank" rel="noopener">Transitous</a> (<a href="https://transitous.org/sources/" target="_blank" rel="noopener">timetable sources</a>) · places &amp; map © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors · search <a href="https://photon.komoot.io" target="_blank" rel="noopener">Photon</a> · basemap © Esri · <a href="https://github.com/andreitrifu/reachwherecanigetto" target="_blank" rel="noopener">source code</a> (MIT)
     <details class="about"><summary>About &amp; privacy</summary>
       <h3>About</h3>
       <p>This site shows where you can get to by public transport from any starting point, within a time limit. All transport data (stops, lines, travel times, departures and live delays) comes from <a href="https://transitous.org" target="_blank" rel="noopener">Transitous</a>, which republishes the official timetables that operators release. The site adds no data of its own. Where an operator doesn't publish its timetables, its lines are missing here too.</p>
