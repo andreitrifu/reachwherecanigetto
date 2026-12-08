@@ -67,6 +67,10 @@ OpenStreetMap is still used for things that aren't transport data: finding citie
 - The check for nearby stops (for the coverage note) runs once per starting point, and not at all while some transport types are switched off. Fewer results are expected then, so the only note is "Nothing reachable with the selected transport types" when nothing is.
 - At most one reach search every 2 seconds and 30 every 10 minutes per open page. Beyond that, the next search waits and the page says so.
 
+## Address search fallback
+
+Address search uses Photon (komoot), which suggests places as you type. When Photon doesn't answer within 6 seconds, the site switches to OpenStreetMap's Nominatim for 5 minutes, then tries Photon again. Nominatim's usage policy forbids search-as-you-type and allows at most one request per second. So in that mode the box says "Press Enter to search", and only Enter sends a search, spaced at least 1.1 s apart. Naming a clicked or dragged spot also uses Nominatim then (one lookup per spot). The places-to-visit preview is skipped while Photon is down; places still load from Overpass.
+
 ## Destination search
 
 - **Going to** (under the starting point): type an address or place and pick it to get directions. Results near the starting point come first. Choosing "Directions" on a place on the map fills it in too; × in the directions empties it.
