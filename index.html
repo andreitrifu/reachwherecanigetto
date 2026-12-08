@@ -80,7 +80,8 @@ input:focus-visible,button:focus-visible{outline:3px solid var(--acc55);outline-
 .sugg button{display:block;width:100%;text-align:left;border:0;background:none;padding:10px 12px;cursor:pointer;min-height:44px}
 .sugg button:hover,.sugg button.on{background:var(--acc12)}
 .sugg small{color:var(--mute);display:block}
-.row{display:grid;grid-template-columns:1fr 1fr auto;gap:8px}
+.row{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr) auto;gap:6px} /* the date needs more room than the time */
+.row input{padding-left:9px;padding-right:6px}
 .now{height:44px;padding:0 12px;border:1px solid var(--line);border-radius:10px;background:var(--chip);cursor:pointer;font-weight:600}
 .now.on{background:var(--acc);border-color:var(--acc);color:#fff}
 input[type=range]{width:100%;accent-color:var(--acc);height:28px}
