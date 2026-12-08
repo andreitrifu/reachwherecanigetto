@@ -131,7 +131,6 @@ input[type=range]{width:100%;accent-color:var(--acc);height:28px}
 .shead{margin:0;padding:8px 12px 2px;font-size:12px;font-weight:700;color:var(--mute);text-transform:uppercase;letter-spacing:.04em}
 #sugg .sclear{color:var(--mute);font-size:13px}
 .serr{margin:0;padding:10px 12px;font-size:13px;color:var(--mute);line-height:1.4}
-.more{margin-top:8px;width:100%}
 .err{color:var(--ink);font-weight:600}
 .retry{border:1px solid var(--line);background:var(--chip);border-radius:8px;height:32px;padding:0 10px;cursor:pointer;font-weight:600;margin-left:4px}
 .foot{color:var(--mute);font-size:12px;padding:10px 20px;border-top:1px solid var(--line)}
@@ -240,7 +239,6 @@ input[type=range]{width:100%;accent-color:var(--acc);height:28px}
     <div class="sec" id="lsec" hidden>
       <div class="lab"><span>Reachable places, quickest first</span></div>
       <ul class="list" id="list"></ul>
-      <button type="button" class="retry more" id="more" hidden>Show 10 more</button>
     </div>
   </div>
   <div class="foot">Routing <a href="https://transitous.org" target="_blank" rel="noopener">Transitous</a> (<a href="https://transitous.org/sources/" target="_blank" rel="noopener">timetable sources</a>) · places &amp; map © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors · search <a href="https://photon.komoot.io" target="_blank" rel="noopener">Photon</a> / <a href="https://nominatim.org" target="_blank" rel="noopener">Nominatim</a> · basemap © Esri · <a href="https://github.com/andreitrifu/reachwherecanigetto" target="_blank" rel="noopener">source code</a> (MIT)
@@ -828,14 +826,11 @@ function placePois(){
   if(!info.loading&&!out.length&&!info.failed) notes.push('None of these places is within walking distance of a stop you can reach. Try a longer trip, a longer walk or more place types.');
   $('pnote').innerHTML=notes.map(n=>`<p class="hint">${n}</p>`).join('');
   $('lsec').hidden=!out.length;
-  const shown=out.slice(0,listN);
-  $('more').hidden=out.length<=listN;$('more').textContent=`Show ${Math.min(10,out.length-listN)} more (${out.length-listN} left)`;
-  $('list').innerHTML=shown.map((p,i)=>`<li><button type="button" data-i="${i}"><span class="n">${esc(p.name)}</span><span class="t">${fmtMin(p.t)}</span><span class="m">${esc(p.kind||p.type.label)} · ${changesTxt(p.via.ch)} · ${p.wm} min walk from ${esc(p.via.name)}</span></button></li>`).join('')+(out.length>150?`<li class="hint">Showing the quickest 150 of ${out.length.toLocaleString()}.</li>`:'');
+  const shown=out.slice(0,10); // the 10 quickest; the map shows all of them
+  $('list').innerHTML=shown.map((p,i)=>`<li><button type="button" data-i="${i}"><span class="n">${esc(p.name)}</span><span class="t">${fmtMin(p.t)}</span><span class="m">${esc(p.kind||p.type.label)} · ${changesTxt(p.via.ch)} · ${p.wm} min walk from ${esc(p.via.name)}</span></button></li>`).join('');
   $('list').onclick=e=>{const b=e.target.closest('button');if(!b)return;const p=shown[+b.dataset.i];map.flyTo([p.lat,p.lon],15);L.popup().setLatLng([p.lat,p.lon]).setContent(popup(p)).openOn(map)};
 }
 $('pnote').addEventListener('click',e=>{if(e.target.id==='retry')retryPois()});
-let listN=10; // places listed, quickest first; "Show 10 more" adds to it
-$('more').onclick=()=>{listN+=10;placePois()};
 const changesTxt=n=>n===0?'no changes':n===1?'1 change':n+' changes';
 const popup=p=>`<div class="pop"><b>${esc(p.name)}</b><br>${esc(p.type.label)}${p.kind?' · '+esc(p.kind):''}<br>About <b>${fmtMin(p.t)}</b> · ${changesTxt(p.via.ch)}<br><small>Get off at ${esc(p.via.name)}, then walk ~${p.wm} min${p.via.est?' · <span class="estt">estimated</span>':''}</small><br><a href="${gmapsUrl(p)}" target="_blank" rel="noopener">View on Google Maps</a><br>${goBtn(p)}</div>`;
 const goBtn=p=>`<button type="button" class="go" data-lat="${+p.lat}" data-lon="${+p.lon}" data-name="${esc(p.name)}">Directions</button>`;
@@ -966,7 +961,7 @@ function setOrigin(o,recenter){
   st.origin={lat:+o.lat,lon:+o.lon,name:o.name};store.set('origin',st.origin);
   pin.setLatLng([o.lat,o.lon]);if(!map.hasLayer(pin))pin.addTo(map);
   if(recenter)map.setView([o.lat,o.lon],typeof recenter==='number'?recenter:11);
-  placing(false);listN=10;const keep=rt?.dest,kr=rt?.rev;closeRoute();st.fetched=null;loadStops();
+  placing(false);const keep=rt?.dest,kr=rt?.rev;closeRoute();st.fetched=null;loadStops();
   if(keep)showRoute(keep,kr); // directions to the same destination from the new start
 }
 function placing(on){$('map').classList.toggle('placing',on);$('pick').hidden=!on}
