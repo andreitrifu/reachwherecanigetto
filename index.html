@@ -81,12 +81,15 @@ input:focus-visible,button:focus-visible{outline:3px solid var(--acc55);outline-
 .sugg button:hover,.sugg button.on{background:var(--acc12)}
 .sugg small{color:var(--mute);display:block}
 .row{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr) auto;gap:6px} /* the date needs more room than the time */
-.row input{padding-left:9px;padding-right:6px;min-width:0;max-width:100%;-webkit-appearance:none;appearance:none;display:block;text-align:left}
-.row input::-webkit-date-and-time-value{text-align:left}
-@media(max-width:420px){ /* narrow phones: date on its own line, time and Now below */
-  .row{grid-template-columns:minmax(0,1fr) auto}
-  .row #dd{grid-column:1/-1}
-}
+/* One row: date | time | Now. iPhone Safari gives date/time boxes a fixed minimum width (they then overlap) unless
+   its own styling is switched off, and then it puts the text at the top: so turn it off, centre the text with
+   line-height, and clip anything that still doesn't fit inside its own box. */
+.row input{padding:0 8px;min-width:0;max-width:100%;-webkit-appearance:none;appearance:none;display:block;text-align:left;
+  line-height:42px;overflow:hidden;white-space:nowrap}
+.row input::-webkit-date-and-time-value{text-align:left;margin:0;line-height:42px}
+.row input::-webkit-datetime-edit{padding:0;line-height:42px}
+.row input::-webkit-calendar-picker-indicator{margin-left:2px;padding:0}
+@media(max-width:380px){.row{gap:5px}.row input{padding:0 6px}.row .now{padding:0 9px}} /* text stays 16px: iPhones zoom into smaller boxes */
 .now{height:44px;padding:0 12px;border:1px solid var(--line);border-radius:10px;background:var(--chip);cursor:pointer;font-weight:600}
 .now.on{background:var(--acc);border-color:var(--acc);color:#fff}
 input[type=range]{width:100%;accent-color:var(--acc);height:28px}
