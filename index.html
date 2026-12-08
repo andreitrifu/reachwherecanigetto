@@ -90,9 +90,10 @@ input[type=range]{width:100%;accent-color:var(--acc);height:28px}
 .chips{display:flex;flex-wrap:wrap;gap:6px}
 .dd{position:relative}
 .ddbtn{width:100%;min-height:44px;border:1px solid var(--line);border-radius:10px;background:var(--chip);padding:6px 38px 6px 12px;text-align:left;cursor:pointer;font-size:15px;color:var(--ink);position:relative}
-.ddbtn::after{content:'';position:absolute;right:14px;top:50%;width:8px;height:8px;border:solid var(--mute);border-width:0 2px 2px 0;transform:translateY(-70%) rotate(45deg);transition:transform .15s}
+/* the arrow is an SVG, not a CSS-border trick: browsers and extensions that restyle pages (e.g. forced dark modes) can't turn it into a box */
+.ddchev{position:absolute;right:14px;top:50%;width:12px;height:8px;margin-top:-4px;color:var(--mute);transition:transform .15s;pointer-events:none}
 .ddbtn[aria-expanded="true"]{border-color:var(--ink)}
-.ddbtn[aria-expanded="true"]::after{transform:translateY(-30%) rotate(-135deg)}
+.ddbtn[aria-expanded="true"] .ddchev{transform:rotate(180deg)}
 .ddsum{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px}
 .ddsum i{width:9px;height:9px;border-radius:50%;display:inline-block;margin-right:5px}
 .ddsum .ph{color:var(--mute)}
@@ -204,7 +205,7 @@ input[type=range]{width:100%;accent-color:var(--acc);height:28px}
     </div>
     <div class="sec">
       <div class="lab"><span>Transport types</span><output id="mdo"></output></div>
-      <div class="dd" id="modesdd"><button type="button" class="ddbtn" aria-expanded="false" aria-controls="modes"><span class="ddsum"></span></button>
+      <div class="dd" id="modesdd"><button type="button" class="ddbtn" aria-expanded="false" aria-controls="modes"><span class="ddsum"></span><svg class="ddchev" viewBox="0 0 12 8" aria-hidden="true"><path d="M1.5 1.5 6 6l4.5-4.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
         <div class="ddpanel" hidden><div class="ddall"><button type="button" data-all="1">Select all</button></div><div class="ddgrid" id="modes"></div></div></div>
     </div>
     <div class="sec">
@@ -213,7 +214,7 @@ input[type=range]{width:100%;accent-color:var(--acc);height:28px}
     </div>
     <div class="sec">
       <div class="lab"><span>Show places</span><output id="poio"></output></div>
-      <div class="dd" id="typesdd"><button type="button" class="ddbtn" aria-expanded="false" aria-controls="types"><span class="ddsum"></span></button>
+      <div class="dd" id="typesdd"><button type="button" class="ddbtn" aria-expanded="false" aria-controls="types"><span class="ddsum"></span><svg class="ddchev" viewBox="0 0 12 8" aria-hidden="true"><path d="M1.5 1.5 6 6l4.5-4.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
         <div class="ddpanel" hidden><div class="ddall"><button type="button" data-all="1">Select all</button><button type="button" data-none="1">Clear</button></div><div class="ddgrid" id="types"></div></div></div>
       <div id="pnote" aria-live="polite"></div>
     </div>
