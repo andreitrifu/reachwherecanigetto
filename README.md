@@ -1,6 +1,6 @@
 # Where can I get to?
 
-Live: https://andreitrifu.github.io/reachwherecanigetto/ · Code: MIT licence (see LICENSE and NOTICE)
+Live: https://wherecanigetto.com/ · Code: MIT licence (see LICENSE and NOTICE)
 
 # Reach: where can I get to by public transport?
 
@@ -86,6 +86,7 @@ favicon.svg             browser tab icon (+ favicon-32.png for older browsers)
 apple-touch-icon.png    icon when saved to an iPhone/iPad home screen
 fonts/                  Inter font, 5 weights (+ LICENSE-Inter.txt, SIL Open Font License)
 leaflet/                the map library: leaflet.js and leaflet.css (download them, see below)
+CNAME                   custom domain for GitHub Pages (wherecanigetto.com); keep it
 README.md
 LICENSE                 MIT licence for the site's code (plain text, so GitHub recognises it)
 NOTICE                  licences of the bundled font and map library, and data credits
@@ -111,7 +112,7 @@ Colours are plain CSS variables with a `prefers-color-scheme` dark variant, with
 ## Sharing
 
 - **Share this map** (under the results): on phones it opens the phone's share sheet (WhatsApp, Messages…); on computers it copies the link. The link holds the starting point and its name, trip time, changes, walk, transport types (if not all) and place types, e.g. `#45.69000,9.67000,60,1,8,m=rail.tram,p=museum.park,n=Bergamo%20FS`. Older 5-number links still work.
-- **Link preview**: `og-image.jpg` (1200 × 630, 72 KB, under WhatsApp's 300 KB limit) is the picture shown when the link is posted in WhatsApp, Facebook, X, Slack, Discord etc., with the title and description from the page's `<meta>` tags. The tags use the full address of the published site (https://andreitrifu.github.io/reachwherecanigetto/). If the address changes, update `og:url`, `canonical` and the two image tags at the top of `index.html`. Keep `og-image.jpg` next to `index.html`.
+- **Link preview**: `og-image.jpg` (1200 × 630, 72 KB, under WhatsApp's 300 KB limit) is the picture shown when the link is posted in WhatsApp, Facebook, X, Slack, Discord etc., with the title and description from the page's `<meta>` tags. The tags use the full address of the published site (https://wherecanigetto.com/). If the address changes, update `og:url`, `canonical` and the two image tags at the top of `index.html`, and the `CNAME` file. The old address https://andreitrifu.github.io/reachwherecanigetto/ forwards to the domain automatically. Keep `og-image.jpg` next to `index.html`.
 
 ## Visitor statistics (GoatCounter)
 
