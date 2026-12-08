@@ -264,7 +264,7 @@ input[type=range]{width:100%;accent-color:var(--acc);height:28px}
 .legend{position:absolute;right:12px;bottom:24px;z-index:500;background:var(--bg92);border:1px solid var(--line);border-radius:12px;padding:10px 12px;font-size:13px;box-shadow:0 6px 20px #0002;backdrop-filter:blur(6px)}
 .legend .bar{display:flex;height:10px;border-radius:5px;overflow:hidden;width:200px;margin:6px 0 3px}
 .legend .bar i{flex:1}
-.legend .ticks{display:flex;justify-content:space-between;color:var(--mute);font-variant-numeric:tabular-nums}
+.legend .ticks{display:flex;justify-content:space-between;gap:6px;color:var(--mute);font-variant-numeric:tabular-nums;white-space:nowrap}
 #map.placing,#map.placing .leaflet-interactive{cursor:crosshair!important}
 .pick{position:absolute;left:50%;top:14px;transform:translateX(-50%);z-index:600;background:var(--acc);color:#fff;border-radius:999px;padding:9px 18px;font-weight:700;font-size:15px;box-shadow:0 6px 20px #0003;white-space:nowrap;pointer-events:none}
 .busy{position:absolute;left:50%;top:14px;transform:translateX(-50%);z-index:600;background:var(--ink);color:var(--bg);border-radius:999px;padding:8px 16px;font-weight:600;font-size:14px;display:none;box-shadow:0 6px 20px #0003;white-space:nowrap}
@@ -280,7 +280,11 @@ input[type=range]{width:100%;accent-color:var(--acc);height:28px}
 .leaflet-popup-content{margin:10px 14px;font-size:14px;line-height:1.45}
 .leaflet-popup-content b{font-size:15px}
 .pop small{color:#666}
+/* map credits: one short line on phones, full text on tap (they must stay visible, just not cover the map) */
+.leaflet-control-attribution{font-size:11px}
 @media(max-width:760px){
+  .leaflet-container .leaflet-control-attribution{font-size:10px;line-height:1.5;max-width:calc(100vw - 70px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer;padding:1px 6px;border-top-left-radius:6px}
+  .leaflet-container .leaflet-control-attribution.open{white-space:normal;max-width:calc(100vw - 20px)}
   body{overflow:auto}
   .app{display:flex;flex-direction:column;height:auto}
   .mapw{order:1;height:58vh;min-height:340px}
@@ -358,7 +362,7 @@ $('q').value=st.origin?.name||'';
 
 /* ---------- map ---------- */
 const dark=()=>document.documentElement.dataset.theme==='dark'||(document.documentElement.dataset.theme!=='light'&&matchMedia('(prefers-color-scheme: dark)').matches);
-const map=L.map('map',{zoomControl:true,preferCanvas:true,minZoom:2,maxZoom:19}).setView(st.origin?[st.origin.lat,st.origin.lon]:[46,10],st.origin?11:4);
+const map=L.map('map',{zoomControl:true,preferCanvas:true,minZoom:2,maxZoom:19,attributionControl:false}).setView(st.origin?[st.origin.lat,st.origin.lon]:[46,10],st.origin?11:4);
 let tiles=[];
 map.createPane('labels');map.getPane('labels').style.zIndex=450;map.getPane('labels').style.pointerEvents='none';
 let baseMode=store.get('base','map'),reachMode=store.get('reachStyle','glow');
@@ -452,7 +456,7 @@ function draw(){
 function legend(){
   $('lbar').innerHTML=BANDS.map(c=>`<i style="background:${c}"></i>`).join('');
   const n=BANDS.length,step=st.max/n;
-  $('lticks').innerHTML=[0,Math.round(step*2),Math.round(step*4),st.max].map(v=>`<span>${v} min</span>`).join('');
+  $('lticks').innerHTML=[0,Math.round(step*2),Math.round(step*4),st.max].map((v,i,a)=>`<span>${v}${i===a.length-1?' min':''}</span>`).join(''); // only the last label says "min", so they never run together
 }
 $('ch').innerHTML=[0,1,2,3,4,5,6].map(n=>`<button type="button" data-n="${n}">${n===6?'6+':n}</button>`).join('');
 $('types').innerHTML=TYPES.map(t=>`<label><input type="checkbox" data-t="${t.id}" style="accent-color:${t.c}"><span><i style="background:${t.c}"></i>${t.label}</span></label>`).join('');
@@ -957,6 +961,9 @@ if(DONATE_URL){$('donate').querySelector('a').href=DONATE_URL;$('donate').hidden
 $('wipe').onclick=()=>{try{for(const k of Object.keys(localStorage))if(k.startsWith('reach.'))localStorage.removeItem(k)}catch{}
   $('wipe').replaceWith(Object.assign(document.createElement('b'),{textContent:'Deleted. Reloading the page will start fresh.'}))};
 if(window.leafletFromCdn)$('cdnnote').hidden=false; // the local copy of the map library was missing
+// map credits with a short "Leaflet" prefix (no flag); on phones a tap shows the full line
+L.control.attribution({prefix:'<a href="https://leafletjs.com" target="_blank" rel="noopener">Leaflet</a>'}).addTo(map);
+{const a=document.querySelector('.leaflet-control-attribution');if(a)a.addEventListener('click',e=>{if(e.target.closest('a')&&a.classList.contains('open'))return;e.preventDefault();a.classList.toggle('open')})}
 let nameCtrl;
 async function nameSpot(lat,lon){ // put a readable name for a clicked or dragged spot in the search box
   if(nameCtrl)nameCtrl.abort();nameCtrl=new AbortController();
