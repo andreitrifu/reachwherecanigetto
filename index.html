@@ -266,7 +266,7 @@ input[type=range]{width:100%;accent-color:var(--acc);height:28px}
       <p>To work, the page sends requests straight from your browser to these services:</p>
       <ul>
         <li><b>Transitous</b> (routes and reachable areas): your starting point, destination and departure time. Its <a href="https://transitous.org/privacy" target="_blank" rel="noopener">privacy policy</a> says it logs your IP address, the time and the requested address to fix problems and prevent abuse.</li>
-        <li><b>Photon</b> by komoot (address search): what you type, and the spot you click or drag the pin to, so it can name it. When Photon isn't answering, <b>Nominatim</b> by the OpenStreetMap Foundation is used instead, for searches you send with Enter.</li>
+        <li><b>Photon</b> by komoot (address search): what you type, and the spot you click or drag the pin to, so it can name it. When Photon isn't answering, <b>Nominatim</b> by the OpenStreetMap Foundation is used instead, once you pause typing.</li>
         <li><b>OpenStreetMap Overpass servers</b> (places to visit): the map areas being searched.</li>
         <li><b>Esri</b> (map and satellite images): the map area you're looking at.</li>
         <li id="cdnnote" hidden><b>Cloudflare cdnjs</b> (the map software, only on this copy of the site): a plain download, nothing about your search.</li>
@@ -415,7 +415,8 @@ styleUI();
 setTiles();
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>{setTiles();draw()});
 map.createPane('places');map.getPane('places').style.zIndex=460;
-map.createPane('routes');map.getPane('routes').style.zIndex=470; // 4) the route line sits on top of place bubbles
+map.createPane('routes');map.getPane('routes').style.zIndex=470; // the route line sits on top of place bubbles…
+map.getPane('routes').style.pointerEvents='none'; // …but lets taps through: its drawing layer covers the whole map
 map.on('popupopen',()=>document.querySelector('.mapw').classList.add('popopen'));
 map.on('popupclose',()=>document.querySelector('.mapw').classList.remove('popopen'));
 const placesRenderer=L.canvas({pane:'places'});
@@ -867,7 +868,7 @@ map.on('click',e=>{
 /* ---------- city search (Photon) ---------- */
 let sTimer,sCtrl,sugg=[],sIdx=-1;
 $('q').addEventListener('input',()=>{clearTimeout(sTimer);if(!$('q').value.trim()){hideSugg();clearOrigin();showRecent();return}
-  if(photonDown()){sugg=[];$('sugg').innerHTML=enterHint;$('sugg').style.display='block';return} // no search-as-you-type with Nominatim
+  if(photonDown()){sugg=[];$('sugg').innerHTML=enterHint;$('sugg').style.display='block';sTimer=setTimeout(()=>search(true),NOM_PAUSE);return} // Nominatim: after a pause, not per keystroke
   sTimer=setTimeout(()=>search(false),250)});
 // recent searches: shown when the box is empty, or still holds the current place, and gets focus
 const recent=()=>store.get('recent',[]);
@@ -884,16 +885,15 @@ $('q').addEventListener('keydown',e=>{
 });
 document.addEventListener('click',e=>{if(!e.target.closest('.search')||e.target.closest('#dsearch'))hideSugg()});
 // address lookup shared by the start and destination boxes; results near `near` (or the map view) come first.
-// Photon (search as you type) first. When it doesn't answer, OpenStreetMap's Nominatim takes over, but only when you
-// press Enter and at most once a second: its usage policy allows no search-as-you-type.
+// Photon (search as you type) first. When it doesn't answer within 3 s, OpenStreetMap's Nominatim takes over for 5 minutes.
+// Nominatim's usage policy allows no search-as-you-type, so it's only asked once typing has paused (1.2 s), at most once a second.
 let photonDownUntil=0,nomLast=0;
 const photonDown=()=>Date.now()<photonDownUntil;
 async function findPlaces(q,signal,near,explicit){
   if(!photonDown()){
     try{return await photonFind(q,signal,near)}
     catch(e){if(e.name==='AbortError')throw e;photonDownUntil=Date.now()+5*60000}} // try Photon again in 5 minutes
-  if(!explicit){const e=new Error('photon down');e.name='PhotonDown';throw e}
-  return nominatimFind(q,signal,near);
+  return nominatimFind(q,signal,near); // Photon didn't answer within 3 s: the same search goes to Nominatim
 }
 async function nominatimFind(q,signal,near){
   const wait=1100-(Date.now()-nomLast);if(wait>0)await new Promise(r=>setTimeout(r,wait));nomLast=Date.now();
@@ -912,7 +912,7 @@ async function nominatimFind(q,signal,near){
 async function photonFind(q,signal,near){
   const c=near?{lat:near.lat,lng:near.lon}:map.getCenter(),z=near?12:map.getZoom();
   const bias=z>=6?`&lat=${c.lat.toFixed(4)}&lon=${c.lng.toFixed(4)}&zoom=${Math.min(14,z)}&location_bias_scale=0.3`:'';
-  const r=await fetchT(`https://photon.komoot.io/api/?q=${encodeURIComponent(q)}&limit=8&lang=en${bias}`,6000,signal);if(!r.ok)throw new Error('status '+r.status);const j=await r.json();
+  const r=await fetchT(`https://photon.komoot.io/api/?q=${encodeURIComponent(q)}&limit=8&lang=en${bias}`,3000,signal);if(!r.ok)throw new Error('status '+r.status);const j=await r.json();
   const num=(q.match(/(?:^|[\s,])(\d+[a-z]?)(?=[\s,]|$)/i)||[])[1],seen=new Set();
   const hasNum=num&&j.features.some(f=>(f.properties.housenumber||'').toLowerCase()===num.toLowerCase());
   const out=[];
@@ -924,11 +924,12 @@ async function photonFind(q,signal,near){
     out.push({name,sub,note,lat:f.geometry.coordinates[1],lon:f.geometry.coordinates[0],zoom:p.housenumber?16:p.type==='street'?15:p.type==='city'?11:13});
     if(out.length===6)break}
   return out}
-const enterHint='<p class="serr">The usual address search (Photon) isn\'t answering right now. <b>Press Enter</b> to search with OpenStreetMap\'s Nominatim instead.</p>';
+const enterHint='<p class="serr">The usual address search isn\'t answering, so OpenStreetMap\'s Nominatim is used. It searches when you pause typing…</p>';
+const NOM_PAUSE=1200; // ms of no typing before a Nominatim search
 async function search(explicit){
   const q=$('q').value.trim();if(q.length<2){hideSugg();return}
   if(sCtrl)sCtrl.abort();sCtrl=new AbortController();
-  if(explicit&&photonDown()){$('sugg').innerHTML='<p class="serr">Searching…</p>';$('sugg').style.display='block'}
+  if(photonDown()){$('sugg').innerHTML='<p class="serr">Searching…</p>';$('sugg').style.display='block'}
   try{sugg=await findPlaces(q,sCtrl.signal,null,explicit);sIdx=-1;
     if(sugg.length)renderSugg();else{$('sugg').innerHTML='<p class="serr">No place found with that name. Try adding the city.</p>';$('sugg').style.display='block'}}
   catch(e){if(e.name==='AbortError')return;sugg=[];
@@ -944,14 +945,14 @@ async function dSearch(explicit){
   const q=$('dq').value.trim();if(q.length<2){hideD();return}
   if(!st.origin){dMsg('Choose a starting point first: search above, or click the map.');return}
   if(dCtrl)dCtrl.abort();dCtrl=new AbortController();
-  if(explicit&&photonDown())dMsg('Searching…');
+  if(photonDown())dMsg('Searching…');
   try{dsugg=await findPlaces(q,dCtrl.signal,st.origin,explicit);dIdx=-1;if(dsugg.length)renderD();else dMsg('No place found with that name. Try adding the city.')}
   catch(e){if(e.name==='AbortError')return;if(e.name==='PhotonDown'){dsugg=[];dList.innerHTML=enterHint;dList.style.display='block';return}
     dMsg(esc(whyFailed(e,null,'Address search'))+'. Try again in a moment.')}
 }
 function chooseDest(d){hideD();$('dq').value=d.name;showRoute({lat:d.lat,lon:d.lon,name:d.name})}
 $('dq').addEventListener('input',()=>{clearTimeout(dTimer);if(!$('dq').value.trim()){hideD();if(rt)closeRoute();return}
-  if(photonDown()){dsugg=[];dList.innerHTML=enterHint;dList.style.display='block';return}
+  if(photonDown()){dsugg=[];dList.innerHTML=enterHint;dList.style.display='block';dTimer=setTimeout(()=>dSearch(true),NOM_PAUSE);return}
   dTimer=setTimeout(()=>dSearch(false),250)});
 $('dq').addEventListener('keydown',e=>{
   if((e.key==='ArrowDown'||e.key==='ArrowUp')&&dsugg.length){e.preventDefault();dIdx=(dIdx+(e.key==='ArrowDown'?1:-1)+dsugg.length)%dsugg.length;renderD()}
@@ -1036,7 +1037,7 @@ let nameCtrl;
 async function nameSpot(lat,lon){ // put a readable name for a clicked or dragged spot in the search box
   if(nameCtrl)nameCtrl.abort();nameCtrl=new AbortController();
   try{let p=null;
-    if(!photonDown())try{const r=await fetchT(`https://photon.komoot.io/reverse?lat=${lat}&lon=${lon}&lang=en`,6000,nameCtrl.signal);p=(await r.json()).features?.[0]?.properties}
+    if(!photonDown())try{const r=await fetchT(`https://photon.komoot.io/reverse?lat=${lat}&lon=${lon}&lang=en`,3000,nameCtrl.signal);p=(await r.json()).features?.[0]?.properties}
       catch(e){if(e.name==='AbortError')return;photonDownUntil=Date.now()+5*60000}
     if(!p&&photonDown()){ // one lookup per clicked spot is within Nominatim's policy
       const wait=1100-(Date.now()-nomLast);if(wait>0)await new Promise(r=>setTimeout(r,wait));nomLast=Date.now();

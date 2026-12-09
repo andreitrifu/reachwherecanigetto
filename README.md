@@ -69,7 +69,7 @@ OpenStreetMap is still used for things that aren't transport data: finding citie
 
 ## Address search fallback
 
-Address search uses Photon (komoot), which suggests places as you type. When Photon doesn't answer within 6 seconds, the site switches to OpenStreetMap's Nominatim for 5 minutes, then tries Photon again. Nominatim's usage policy forbids search-as-you-type and allows at most one request per second. So in that mode the box says "Press Enter to search", and only Enter sends a search, spaced at least 1.1 s apart. Naming a clicked or dragged spot also uses Nominatim then (one lookup per spot). The places-to-visit preview is skipped while Photon is down; places still load from Overpass.
+Address search uses Photon (komoot), which suggests places as you type. When Photon doesn't answer within 3 seconds, the same search goes to OpenStreetMap's Nominatim automatically, and Nominatim stays in use for 5 minutes before Photon is tried again. Nominatim's usage policy doesn't allow search-as-you-type, so in that mode a search is only sent after a 1.2 s pause in typing (`NOM_PAUSE`), at most one per second. Naming a clicked or dragged spot also uses Nominatim then (one lookup per spot). The places-to-visit preview is skipped while Photon is down; places still load from Overpass.
 
 ## Destination search
 
