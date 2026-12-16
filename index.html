@@ -142,6 +142,9 @@ input[type=range]{width:100%;accent-color:var(--acc);height:28px}
 .list li button:hover{background:var(--acc8)}
 .list .n{font-weight:600}.list .t{font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap;color:var(--acc2)}
 .list .m{color:var(--mute);font-size:13px;grid-column:1/-1}
+.sdot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:7px;vertical-align:1px}
+.spin{display:inline-block;width:11px;height:11px;margin-right:8px;border:2px solid var(--line);border-top-color:var(--acc);border-radius:50%;vertical-align:-1px;animation:locspin .8s linear infinite}
+.sfoot{margin:0;padding:6px 12px 8px;font-size:12px;color:var(--mute);border-top:1px solid var(--line)}
 .shead{margin:0;padding:8px 12px 2px;font-size:12px;font-weight:700;color:var(--mute);text-transform:uppercase;letter-spacing:.04em}
 #sugg .sclear{color:var(--mute);font-size:13px}
 .serr{margin:0;padding:10px 12px;font-size:13px;color:var(--mute);line-height:1.4}
@@ -255,7 +258,7 @@ input[type=range]{width:100%;accent-color:var(--acc);height:28px}
       <ul class="list" id="list"></ul>
     </div>
   </div>
-  <div class="foot">Routing <a href="https://transitous.org" target="_blank" rel="noopener">Transitous</a> (<a href="https://transitous.org/sources/" target="_blank" rel="noopener">timetable sources</a>) · places &amp; map © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors · search <a href="https://photon.komoot.io" target="_blank" rel="noopener">Photon</a> / <a href="https://nominatim.org" target="_blank" rel="noopener">Nominatim</a> · basemap © Esri · <a href="https://github.com/andreitrifu/reachwherecanigetto" target="_blank" rel="noopener">source code</a> (MIT)
+  <div class="foot">Routing <a href="https://transitous.org" target="_blank" rel="noopener">Transitous</a> (<a href="https://transitous.org/sources/" target="_blank" rel="noopener">timetable sources</a>) · places &amp; map © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors · search <a href="https://photon.komoot.io" target="_blank" rel="noopener">Photon</a> / <a href="https://nominatim.org" target="_blank" rel="noopener">Nominatim</a> · suggestions <a href="https://www.wikidata.org" target="_blank" rel="noopener">Wikidata</a> · basemap © Esri · <a href="https://github.com/andreitrifu/reachwherecanigetto" target="_blank" rel="noopener">source code</a> (MIT)
     <details class="about"><summary>About &amp; privacy</summary>
       <h3>About</h3>
       <p>This site shows where you can get to by public transport from any starting point, within a time limit. All transport data (stops, lines, travel times, departures and live delays) comes from <a href="https://transitous.org" target="_blank" rel="noopener">Transitous</a>, which republishes the official timetables that operators release. The site adds no data of its own. Where an operator doesn't publish its timetables, its lines are missing here too.</p>
@@ -268,6 +271,7 @@ input[type=range]{width:100%;accent-color:var(--acc);height:28px}
         <li><b>Transitous</b> (routes and reachable areas): your starting point, destination and departure time. Its <a href="https://transitous.org/privacy" target="_blank" rel="noopener">privacy policy</a> says it logs your IP address, the time and the requested address to fix problems and prevent abuse.</li>
         <li><b>Photon</b> by komoot (address search): what you type, and the spot you click or drag the pin to, so it can name it. When Photon isn't answering, <b>Nominatim</b> by the OpenStreetMap Foundation is used instead, once you pause typing.</li>
         <li><b>OpenStreetMap Overpass servers</b> (places to visit): the map areas being searched.</li>
+        <li><b>Wikidata</b> (suggestions): the IDs of reachable places that have a Wikipedia article, to see how well known they are. Not your location or searches.</li>
         <li><b>Esri</b> (map and satellite images): the map area you're looking at.</li>
         <li id="cdnnote" hidden><b>Cloudflare cdnjs</b> (the map software, only on this copy of the site): a plain download, nothing about your search.</li>
       </ul>
@@ -679,7 +683,8 @@ function area(r){ // grid cells covered by walking circles (coarser for long wal
 //  - while a visible square loads, Photon shows the nearest places around the view at once;
 //  - each loaded square is kept in localStorage and reused by any trip that covers it.
 const OVERPASS=['https://overpass-api.de/api/interpreter','https://maps.mail.ru/osm/tools/overpass/api/interpreter','https://overpass.private.coffee/api/interpreter'];
-const TILE=0.2,CAP=5000,PARALLEL=2,KEEP_DAYS=14,LSKEY='reach.ptiles.v1';
+const TILE=0.2,CAP=5000,PARALLEL=2,KEEP_DAYS=14,LSKEY='reach.ptiles.v2'; // v2: places carry their Wikidata ID
+try{localStorage.removeItem('reach.ptiles.v1')}catch{}
 const ptiles=new Map();    // 'typeId|x_y' -> {list,at,capped}
 const tstate=new Map();   // 'typeId|x_y' -> 'loading' | 'failed'
 const previews=new Map(); // 'typeId|osm' -> place
@@ -688,8 +693,8 @@ const running=new Map(),tries=new Map(); // square -> AbortController; 'typeId|s
 const tagOf=(t,tg)=>t.q.some(k=>{const [a,b]=k.split('=');return tg[a]===b});
 const tk=(x,y)=>x+'_'+y;
 const tileBB=k=>{const [x,y]=k.split('_').map(Number);return [y*TILE,x*TILE,(y+1)*TILE,(x+1)*TILE].map(v=>+v.toFixed(4))};
-const pack=p=>[p.name,+p.lat.toFixed(5),+p.lon.toFixed(5),p.box?[p.box.minlat,p.box.minlon,p.box.maxlat,p.box.maxlon].map(v=>+v.toFixed(5)):0,p.osm,p.kind||0];
-const unpack=(a,t)=>({name:a[0],lat:a[1],lon:a[2],box:a[3]?{minlat:a[3][0],minlon:a[3][1],maxlat:a[3][2],maxlon:a[3][3]}:null,osm:a[4],kind:a[5]||'',type:t});
+const pack=p=>[p.name,+p.lat.toFixed(5),+p.lon.toFixed(5),p.box?[p.box.minlat,p.box.minlon,p.box.maxlat,p.box.maxlon].map(v=>+v.toFixed(5)):0,p.osm,p.kind||0,p.wd||0];
+const unpack=(a,t)=>({name:a[0],lat:a[1],lon:a[2],box:a[3]?{minlat:a[3][0],minlon:a[3][1],maxlat:a[3][2],maxlon:a[3][3]}:null,osm:a[4],kind:a[5]||'',wd:a[6]||'',type:t});
 (function(){try{const now=Date.now();
   for(const r of JSON.parse(localStorage.getItem(LSKEY)||'[]')){const t=TYPES.find(t=>t.id===r.t);
     if(t&&now-r.at<KEEP_DAYS*864e5) ptiles.set(t.id+'|'+r.k,{at:r.at,capped:r.c,list:r.l.map(a=>unpack(a,t))})}}catch{}})();
@@ -755,7 +760,7 @@ function pump(){
       for(const el of els){const tg=el.tags||{},b=el.bounds;if(!tg.name)continue;
         const t=types.find(t=>tagOf(t,tg));if(!t)continue;
         const lat=el.lat??(b&&(b.minlat+b.maxlat)/2),lon=el.lon??(b&&(b.minlon+b.maxlon)/2);if(lat==null)continue;
-        lists.get(t.id).push({name:tg['name:en']||tg.name,lat,lon,box:b&&b.maxlat>b.minlat?b:null,type:t,kind:kindOf(t,tg),osm:el.type+'/'+el.id})}
+        lists.get(t.id).push({name:tg['name:en']||tg.name,lat,lon,box:b&&b.maxlat>b.minlat?b:null,type:t,kind:kindOf(t,tg),osm:el.type+'/'+el.id,wd:/^Q\d+$/.test(tg.wikidata||'')?tg.wikidata:''})}
       for(const t of types){ptiles.set(t.id+'|'+k,{at,list:lists.get(t.id),capped:els.length>=CAP});tstate.delete(t.id+'|'+k)}
       persist();
     },e=>{
@@ -814,7 +819,7 @@ function nearDist(p,s){ // metres from a stop to a place (to the edge of its out
 function placePois(){
   poiLayer.clearLayers();
   const info=st.poiInfo;
-  if(!info){$('poio').textContent='';$('s3').textContent='–';$('lsec').hidden=true;$('pnote').innerHTML='';return}
+  if(!info){$('poio').textContent='';$('s3').textContent='–';sugTop=[];$('lsec').hidden=true;$('pnote').innerHTML='';return}
   const lat0=st.origin.lat*Math.PI/180,kx=111320*Math.cos(lat0),ky=110540,cell=Math.max(200,st.walk*WALK),g=new Map();
   for(const s of st.reach){const k=Math.floor(s.lon*kx/cell)+':'+Math.floor(s.lat*ky/cell);(g.get(k)||g.set(k,[]).get(k)).push(s)}
   const out=[];
@@ -843,9 +848,42 @@ function placePois(){
   $('lsec').hidden=!out.length;
   const shown=out.slice(0,10); // the 10 quickest; the map shows all of them
   $('list').innerHTML=shown.map((p,i)=>`<li><button type="button" data-i="${i}"><span class="n">${esc(p.name)}</span><span class="t">${fmtMin(p.t)}</span><span class="m">${esc(p.kind||p.type.label)} · ${changesTxt(p.via.ch)} · ${p.wm} min walk from ${esc(p.via.name)}</span></button></li>`).join('');
+  suggest(out);
   $('list').onclick=e=>{const b=e.target.closest('button');if(!b)return;const p=shown[+b.dataset.i];map.flyTo([p.lat,p.lon],15);L.popup().setLatLng([p.lat,p.lon]).setContent(popup(p)).openOn(map)};
 }
 $('pnote').addEventListener('click',e=>{if(e.target.id==='retry')retryPois()});
+
+/* ---------- suggestions: the best-known reachable places, ranked by Wikidata ----------
+   Places mapped with a Wikidata ID are looked up on Wikidata, which says in how many languages Wikipedia has an
+   article about them: a good measure of how well known a place is. Free, no key, data CC0. Kept 30 days. */
+const WDKEY='reach.wd.v1',WD=new Map(),wdAsked=new Set();
+try{const now=Date.now();for(const [q,v] of Object.entries(JSON.parse(localStorage.getItem(WDKEY)||'{}')))if(now-v[2]<30*864e5)WD.set(q,{n:v[0],d:v[1],at:v[2]})}catch{}
+const wdSave=()=>{try{const o={};for(const [q,v] of [...WD].slice(-3000))o[q]=[v.n,v.d,v.at];localStorage.setItem(WDKEY,JSON.stringify(o))}catch{}};
+let sugTimer,sugLast=[],sugTop=[],sugWaiting=false;
+async function wdFetch(ids){
+  for(let i=0;i<ids.length;i+=50){const batch=ids.slice(i,i+50);batch.forEach(q=>wdAsked.add(q));
+    try{const r=await fetchT('https://www.wikidata.org/w/api.php?action=wbgetentities&format=json&origin=*&props=sitelinks%7Cdescriptions&languages=en&ids='+batch.join('%7C'),15000);
+      if(!r.ok)continue;const j=await r.json(),now=Date.now();
+      for(const q of batch){const e=j.entities&&j.entities[q];if(!e||e.missing!==undefined){WD.set(q,{n:0,d:'',at:now});continue}
+        // count Wikipedia language editions only (not Wikivoyage, Commons, Wikiquote…)
+        const n=Object.keys(e.sitelinks||{}).filter(k=>/wiki$/.test(k)&&!/^(commons|species|meta|mediawiki|wikidata|sources|wikimania|outreach|incubator)wiki$/.test(k)).length;
+        WD.set(q,{n,d:(e.descriptions&&e.descriptions.en&&e.descriptions.en.value)||'',at:now})}}
+    catch{}}
+  wdSave();
+}
+function suggest(out){
+  sugLast=out;
+  const cands=out.filter(p=>p.wd).slice(0,150); // the quickest 150 places that have a Wikidata ID
+  const missing=[...new Set(cands.map(p=>p.wd))].filter(q=>!WD.has(q)&&!wdAsked.has(q));
+  sugWaiting=missing.length>0; // Wikidata answers still to come
+  if(missing.length){clearTimeout(sugTimer);sugTimer=setTimeout(async()=>{await wdFetch(missing);suggest(sugLast)},600)} // wait until loading settles
+  const seen=new Set(),top=cands.map(p=>({p,w:WD.get(p.wd)})).filter(x=>x.w&&x.w.n>=2)
+    .sort((a,b)=>b.w.n-a.w.n||a.p.t-b.p.t).filter(x=>!seen.has(x.p.wd)&&seen.add(x.p.wd)).slice(0,5);
+  // shown in the "Going to" box when it's opened empty
+  sugTop=top.map(({p,w})=>({name:p.name,lat:p.lat,lon:p.lon,c:p.type.c,suggested:true,
+    sub:`${fmtMin(p.t)} · ${w.d?w.d.charAt(0).toUpperCase()+w.d.slice(1):(p.kind||p.type.label)}`,note:`Wikipedia in ${w.n} language${w.n>1?'s':''}`}));
+  if(document.activeElement===$('dq')&&!$('dq').value.trim())showDestSugg(); // refresh if the list is open
+}
 const changesTxt=n=>n===0?'no changes':n===1?'1 change':n+' changes';
 const popup=p=>`<div class="pop"><b>${esc(p.name)}</b><br>${esc(p.type.label)}${p.kind?' · '+esc(p.kind):''}<br>About <b>${fmtMin(p.t)}</b> · ${changesTxt(p.via.ch)}<br><small>Get off at ${esc(p.via.name)}, then walk ~${p.wm} min${p.via.est?' · <span class="estt">estimated</span>':''}</small><br><a href="${gmapsUrl(p)}" target="_blank" rel="noopener">View on Google Maps</a><br>${goBtn(p)}</div>`;
 const goBtn=p=>`<button type="button" class="go" data-lat="${+p.lat}" data-lon="${+p.lon}" data-name="${esc(p.name)}">Directions</button>`;
@@ -938,8 +976,20 @@ async function search(explicit){
 /* ---------- destination box: same search, then directions ---------- */
 let dTimer,dCtrl,dsugg=[],dIdx=-1;
 const dList=$('dsugg'),hideD=()=>dList.style.display='none';
-function renderD(){dList.style.display=dsugg.length?'block':'none';
-  dList.innerHTML=dsugg.map((s,i)=>`<button type="button" role="option" data-i="${i}" class="${i===dIdx?'on':''}">${esc(s.name)}<small>${esc(s.sub)}${s.note?`<br><i>${esc(s.note)}</i>`:''}</small></button>`).join('')}
+function renderD(){dList.style.display=dsugg.length?'block':'none';const sg=dsugg[0]?.suggested;
+  dList.innerHTML=(sg?'<p class="shead">Suggested destinations</p>':'')+dsugg.map((s,i)=>`<button type="button" role="option" data-i="${i}" class="${i===dIdx?'on':''}">${s.c?`<i class="sdot" style="background:${s.c}"></i>`:''}${esc(s.name)}<small>${esc(s.sub)}${s.note?`<br><i>${esc(s.note)}</i>`:''}</small></button>`).join('')
+    +(sg?'<p class="sfoot">Well-known places you can reach, ranked by how many languages Wikipedia covers them in.</p>':'')}
+// opened empty: the best-known reachable places (see suggest()); nothing if no place types are ticked
+function showDestSugg(){if(!st.origin||$('dq').value.trim())return;
+  const info=st.poiInfo;
+  if(sugTop.length){dsugg=sugTop.slice();dIdx=-1;renderD();
+    if(info&&info.loading)dList.insertAdjacentHTML('beforeend','<p class="sfoot">More places are still loading, so this list may change.</p>')}
+  else if(!st.types.size)dMsg('Tick some place types under "Show places" to get suggested destinations, or type an address.');
+  else if(!st.reach.length)dMsg('Suggestions appear once the reachable area has loaded. You can type an address meanwhile.');
+  else if(!info||info.loading||sugWaiting)dMsg('<span class="spin"></span>Finding suggested destinations… places are still loading. You can type an address meanwhile.');
+  else if(info.failed&&!sugLast.length)dMsg('Suggestions need the places to load, but the OpenStreetMap servers are busy. Try again in a moment, or type an address.');
+  else dMsg('None of the reachable places is well known enough to suggest. Try a longer trip or more place types under "Show places", or type an address.')}
+$('dq').addEventListener('focus',showDestSugg);
 const dMsg=t=>{dsugg=[];dList.innerHTML=`<p class="serr">${t}</p>`;dList.style.display='block'};
 async function dSearch(explicit){
   const q=$('dq').value.trim();if(q.length<2){hideD();return}
@@ -951,7 +1001,7 @@ async function dSearch(explicit){
     dMsg(esc(whyFailed(e,null,'Address search'))+'. Try again in a moment.')}
 }
 function chooseDest(d){hideD();$('dq').value=d.name;showRoute({lat:d.lat,lon:d.lon,name:d.name})}
-$('dq').addEventListener('input',()=>{clearTimeout(dTimer);if(!$('dq').value.trim()){hideD();if(rt)closeRoute();return}
+$('dq').addEventListener('input',()=>{clearTimeout(dTimer);if(!$('dq').value.trim()){hideD();if(rt)closeRoute();showDestSugg();return}
   if(photonDown()){dsugg=[];dList.innerHTML=enterHint;dList.style.display='block';dTimer=setTimeout(()=>dSearch(true),NOM_PAUSE);return}
   dTimer=setTimeout(()=>dSearch(false),250)});
 $('dq').addEventListener('keydown',e=>{

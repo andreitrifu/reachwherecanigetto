@@ -67,6 +67,16 @@ OpenStreetMap is still used for things that aren't transport data: finding citie
 - The check for nearby stops (for the coverage note) runs once per starting point, and not at all while some transport types are switched off. Fewer results are expected then, so the only note is "Nothing reachable with the selected transport types" when nothing is.
 - At most one reach search every 2 seconds and 30 every 10 minutes per open page. Beyond that, the next search waits and the page says so.
 
+## Suggestions
+
+Tapping the empty "Going to" box shows **Suggested destinations**: up to 5 well-known places among those reachable. Picking one opens directions to it.
+
+- Places in OpenStreetMap often carry a `wikidata` tag. The site keeps it with each place (saved places use the key `reach.ptiles.v2`, so older saved copies without it are loaded again once).
+- For the quickest 150 reachable places that have one, the site asks Wikidata (free, no key, CC0 data) in how many languages Wikipedia has an article about each place. That number ranks them: the Eiffel Tower has 178, a small local museum a handful. Places with fewer than 2 are left out. It's one request per 50 places, about 0.5 s. The answers are kept in the browser for 30 days (`reach.wd.v1`), so repeat searches cost nothing.
+- Each suggestion shows its colour dot, the travel time, Wikidata's English description (e.g. "Art and archeology museum in Paris, France") and the number of languages. The list updates by itself if it's open while places finish loading.
+- Suggestions come from the place types selected under "Show places". With none selected, the box says to tick some, or to type an address.
+- Credited in the footer; About & privacy says Wikidata receives only place IDs, never your location or searches.
+
 ## Address search fallback
 
 Address search uses Photon (komoot), which suggests places as you type. When Photon doesn't answer within 3 seconds, the same search goes to OpenStreetMap's Nominatim automatically, and Nominatim stays in use for 5 minutes before Photon is tried again. Nominatim's usage policy doesn't allow search-as-you-type, so in that mode a search is only sent after a 1.2 s pause in typing (`NOM_PAUSE`), at most one per second. Naming a clicked or dragged spot also uses Nominatim then (one lookup per spot). The places-to-visit preview is skipped while Photon is down; places still load from Overpass.
