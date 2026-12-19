@@ -175,7 +175,7 @@ input[type=range]{width:100%;accent-color:var(--acc);height:28px}
 .legs{list-style:none;margin:8px 0 0;padding:0}
 .leg{position:relative;padding:0 0 14px 26px;cursor:pointer}
 .leg::before{content:"";position:absolute;left:8px;top:18px;bottom:-2px;width:4px;border-radius:2px;background:var(--lc,#999)}
-.leg.walk::before{background:none;border-left:3px dotted var(--mute);width:0;left:9px}
+.leg.walk::before{background:none;border-left:4px dotted #1a73e8;width:0;left:8.5px}
 .leg:last-child::before{display:none}
 .leg::after{content:"";position:absolute;left:2px;top:3px;width:16px;height:16px;border-radius:50%;background:var(--bg);border:3px solid var(--lc,var(--mute));box-sizing:border-box}
 .leg .tm{float:right;font-variant-numeric:tabular-nums;font-weight:700;margin-left:8px;white-space:nowrap}
@@ -1106,6 +1106,7 @@ const MODES={WALK:'Walk',BUS:'Bus',TROLLEYBUS:'Trolleybus',TRAM:'Tram',SUBWAY:'M
   LONG_DISTANCE:'Intercity train',NIGHT_RAIL:'Night train',COACH:'Coach',FUNICULAR:'Funicular',AERIAL_LIFT:'Cable car',CABLE_CAR:'Cable car',ODM:'On-demand',OTHER:'Transit'};
 const MODECOL={BUS:'#1565c0',TRAM:'#2e7d32',SUBWAY:'#6a1b9a',METRO:'#6a1b9a',FERRY:'#00838f',COACH:'#455a64'};
 const routeLayer=L.layerGroup().addTo(map);
+const WALKC='#1a73e8'; // colour of walking parts, on the map and in the step list
 let rt=null; // {dest, its, sel}
 const HHMM=iso=>new Intl.DateTimeFormat('en-GB',{timeZone:st.tz,hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(new Date(iso));
 const mins=sec=>Math.max(1,Math.round(sec/60));
@@ -1123,14 +1124,14 @@ async function showRoute(dest,rev=false){
   const start={lat:st.origin.lat,lon:st.origin.lon,name:/^(Selected point|Shared location)$/.test(st.origin.name||'')?'the starting point':st.origin.name||'the starting point'};
   const from=rev?dest:start,to=rev?start:dest;
   $('dq').value=dest.name||'';hideD();
-  map.closePopup();rt={dest,rev,from,to,its:[],sel:0};
+  map.closePopup();rt={dest,rev,from,to,its:[],sel:0,nudged:0};
   const box=$('route');box.hidden=false;
   box.innerHTML=`<div class="rhead"><h2>${rev?'Back to':'Directions to'} ${esc(to.name)}<small>From ${esc(from.name)} · finding connections…</small></h2><button type="button" class="x" id="rclose" aria-label="Close directions">×</button></div>`;
   $('rail').scrollTop=0;if(innerWidth<=760)box.scrollIntoView({behavior:'smooth'});
   const time=depNow?opened.toISOString():zonedISO($('dd').value,$('dt').value,st.tz);
   const base=`https://api.transitous.org/api/v1/plan?fromPlace=${(+from.lat).toFixed(6)},${(+from.lon).toFixed(6)}&toPlace=${(+to.lat).toFixed(6)},${(+to.lon).toFixed(6)}&time=${encodeURIComponent(time)}${st.changes<6?'&maxTransfers='+(st.changes+1):''}${modesParam()}`; // the planner's maxTransfers counts rides (changes + 1), unlike one-to-all
   // The planner answers transit trips in "itineraries" and walking the whole way in "direct": keep both.
-  let lastRes=null,walk=null;const plan=async extra=>{const u=base+extra;let c=planCache.get(u);
+  let lastRes=null,walk=null;const plan=async(extra,b=base)=>{const u=b+extra;let c=planCache.get(u);
     if(!c){const r=lastRes=await fetchT(u,45000);if(!r.ok)throw new Error('status '+r.status);lastRes=null;const j=await r.json();
       c={its:j.itineraries||[],direct:(j.direct||[]).filter(d=>d.legs?.length&&d.legs.every(l=>l.mode==='WALK'))};
       planCache.set(u,c);if(planCache.size>30)planCache.delete(planCache.keys().next().value)}
@@ -1146,6 +1147,22 @@ async function showRoute(dest,rev=false){
       const sec=Math.min(3600,Math.max(1800,st.walk*2*60));
       box.querySelector('small').textContent='Looking for routes with a longer walk…';
       its=await plan(`&maxPreTransitTime=${sec}&maxPostTransitTime=${sec}&maxDirectTime=3600`);if(rt?.dest!==dest)return;
+    }
+    // 2b) still nothing: the place's map point may sit where the planner can't reach on foot (the middle of a castle's
+    //     grounds, a fenced park, a big building). Try nearby points, ~100 m then ~200 m away, towards the other end first.
+    if(!its.length&&!walk){
+      box.querySelector('small').textContent='Looking for the nearest reachable point at the destination…';
+      const sec=Math.min(3600,Math.max(1800,st.walk*2*60)),ext=`&maxPreTransitTime=${sec}&maxPostTransitTime=${sec}&maxDirectTime=3600`;
+      const other=rev?to:from,ky=110540,kx=111320*Math.cos(dest.lat*Math.PI/180);
+      const towards=Math.atan2((other.lat-dest.lat)*ky,(other.lon-dest.lon)*kx); // angle from the place to the other end
+      const fmt=v=>(+v).toFixed(6),tries=[[100,0],[100,Math.PI/2],[100,-Math.PI/2],[100,Math.PI],[200,0],[200,Math.PI]];
+      for(const [m,da] of tries){
+        const a=towards+da,pt={lat:dest.lat+Math.sin(a)*m/ky,lon:dest.lon+Math.cos(a)*m/kx};
+        const b=rev?base.replace(`fromPlace=${fmt(from.lat)},${fmt(from.lon)}`,`fromPlace=${fmt(pt.lat)},${fmt(pt.lon)}`)
+                   :base.replace(`toPlace=${fmt(to.lat)},${fmt(to.lon)}`,`toPlace=${fmt(pt.lat)},${fmt(pt.lon)}`);
+        its=await plan(ext,b);if(rt?.dest!==dest)return;
+        if(its.length||walk){rt.nudged=m;break}
+      }
     }
     // 3) still nothing within the changes limit: look for any connection, and say it needs more changes
     if(!its.length&&!walk&&st.changes<6){
@@ -1186,6 +1203,7 @@ function renderRoute(){
   if(mins(it.duration)>st.max)over.push(`it takes ${fmtMin(mins(it.duration))}, more than your ${fmtMin(st.max)} limit`);
   if(it.transfers>st.changes)over.push(`it needs ${changesTxt(it.transfers)}, more than your limit of ${st.changes}`);
   if(over.length)html+=`<p class="warn"><b>${rt.its.every(x=>mins(x.duration)>st.max)?'Too far for your trip limits.':'Beyond your limits.'}</b> This is the ${rt.sel?'chosen':'quickest'} option, but ${over.join(', and ')}.</p>`;
+  if(rt.nudged)html+=`<p class="warn">The planner can't reach the exact map point of ${esc(dest?.name||rt.dest.name)} on foot (it's inside grounds or a building), so ${rt.rev?'this trip starts':'these directions end'} at the nearest point it can reach, about ${rt.nudged} m away.</p>`;
   html+=fareHTML(it);
   if(rt.its.length>1) html+=`<div class="opts" role="group" aria-label="Departure options">${rt.its.map(opt).join('')}</div>`;
   html+=`<div class="export"><span>Open in</span>${exportLinks(it).map(([k,u])=>`<a href="${esc(u)}" target="_blank" rel="noopener">${k}</a>`).join('')}<button type="button" id="rcopy">Copy steps</button></div>`;
@@ -1255,7 +1273,9 @@ function drawRoute(it){
   for(const l of it.legs){
     const pts=l.coords||(l.legGeometry?.points?decodePoly(l.legGeometry.points,l.legGeometry.precision):[[l.from.lat,l.from.lon],[l.to.lat,l.to.lon]].filter(p=>p[0]!=null));
     if(pts.length<2)continue;all.push(...pts);
-    if(l.mode==='WALK') L.polyline(pts,{pane:'routes',color:'#555',weight:4,dashArray:'2 8',lineCap:'round',interactive:false}).addTo(routeLayer);
+    if(l.mode==='WALK'){ // walking: blue dots with a white rim, so they stand out on grey streets and on satellite
+      L.polyline(pts,{pane:'routes',color:'#ffffff',weight:9,opacity:.95,dashArray:'0.1 11',lineCap:'round',interactive:false}).addTo(routeLayer);
+      L.polyline(pts,{pane:'routes',color:WALKC,weight:5.5,dashArray:'0.1 11',lineCap:'round',interactive:false}).addTo(routeLayer)}
     else{L.polyline(pts,{pane:'routes',color:'#fff',weight:9,opacity:.9,interactive:false}).addTo(routeLayer);
       L.polyline(pts,{pane:'routes',color:legCol(l),weight:5,interactive:false}).addTo(routeLayer);
       for(const p of [pts[0],pts[pts.length-1]]) L.circleMarker(p,{pane:'routes',radius:5,color:legCol(l),weight:3,fillColor:'#fff',fillOpacity:1,interactive:false}).addTo(routeLayer)}
